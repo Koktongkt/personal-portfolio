@@ -38,7 +38,9 @@ class Reader {
   }
 
   choice<T extends string>(name: string, value: string | undefined, options: readonly T[]): T | undefined {
-    if (value === undefined || options.includes(value as T)) return value as T | undefined;
+    if (value === undefined) return undefined;
+    const option = options.find((candidate) => candidate === value.toLowerCase());
+    if (option) return option;
     this.report(`"${name}" is "${value}". Use ${either(options)}.`);
     return undefined;
   }
@@ -51,9 +53,10 @@ class Reader {
     return Infinity;
   }
 
-  topics(known: string[]): string[] {
+  /** The topics this belongs to. Naming a hidden topic is fine; it just does not show there. */
+  topics(shown: string[], hidden: string[]): string[] {
     const names = (this.text("topic") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
-    return names.filter((name) => this.choice("topic", name, known) !== undefined);
+    return names.flatMap((name) => (hidden.includes(name.toLowerCase()) ? [] : (this.choice("topic", name, shown) ?? [])));
   }
 
   links(): Link[] {
@@ -131,9 +134,13 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
   };
 
   /** Calls `read` for each file in a folder that is shown and can be read. */
-  const eachIn = (folder: string, read: (slug: string, reader: Reader, body: string) => void) => {
+  const eachIn = (folder: string, read: (slug: string, reader: Reader, body: string) => void, skip?: (slug: string) => void) => {
     for (const [file, text] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
       if (!file.startsWith(`${folder}/`)) continue;
+      if (!file.endsWith(".md")) {
+        issues.push({ file, message: /\.[a-z]+$/i.test(file) ? "end the file name with .md instead." : "add .md to the end of the file name." });
+        continue;
+      }
       const slug = file.slice(folder.length + 1).replace(/\.md$/, "");
       const parsed = parseFile(text);
       if ("error" in parsed) {
@@ -142,7 +149,10 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
       }
       const reader = new Reader(file, parsed.settings, issues);
       const show = reader.choice("show", reader.text("show"), ["yes", "no"]);
-      if (show === "no") continue;
+      if (show === "no") {
+        skip?.(slug);
+        continue;
+      }
 
       if (!FILE_NAME.test(slug)) {
         const better = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "my-file";
@@ -171,6 +181,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
   }
 
   const topics: Topic[] = [];
+  const hiddenTopics: string[] = [];
   eachIn("topics", (slug, reader, body) => {
     reader.spelling("topic", "a topic");
     topics.push({
@@ -181,7 +192,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
       layout: reader.choice("layout", reader.text("layout"), ["list", "github"]) ?? "list",
       body,
     });
-  });
+  }, (slug) => hiddenTopics.push(slug));
   const known = topics.map((topic) => topic.slug);
 
   const entries: Entry[] = [];
@@ -192,7 +203,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
     const when = readDate(typed);
     if (typed && !when) reader.report(`"date" is "${typed}". Write it as 2026-12-23 or 2026-12-23 21:30.`);
     const kind = reader.choice("kind", reader.needed("kind", ` Use ${either(ENTRY_KINDS)}.`) || undefined, ENTRY_KINDS);
-    entries.push({ slug, title, date: when?.date ?? "", time: when?.time, kind: kind ?? "note", topics: reader.topics(known), body });
+    entries.push({ slug, title, date: when?.date ?? "", time: when?.time, kind: kind ?? "note", topics: reader.topics(known, hiddenTopics), body });
   });
 
   const projects: Project[] = [];
@@ -204,7 +215,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
       slug,
       title: reader.needed("title"),
       summary: reader.needed("summary"),
-      topics: reader.topics(known),
+      topics: reader.topics(known, hiddenTopics),
       group: reader.text("group") ?? DEFAULT_GROUP,
       stack: reader.text("stack"),
       picture: picture ? { file: picture, text: reader.needed("picture-text", " Describe the picture for people who cannot see it.") } : undefined,

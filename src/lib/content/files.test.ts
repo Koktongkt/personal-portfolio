@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, it } from "vitest";
 import { buildContent } from "./build";
 import { readContentFiles } from "./index";
@@ -35,4 +37,13 @@ it("templates start hidden", () => {
 
 it("holds no phone number or personal email", () => {
   for (const [file, text] of readContentFiles()) expect(text, file).not.toMatch(/tel:|\+65|@(hotmail|gmail|outlook)\./i);
+});
+
+it("copes with a folder that is gone, and passes on files with the wrong ending", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "content-"));
+  mkdirSync(path.join(root, "work"));
+  writeFileSync(path.join(root, "site.md"), "a");
+  writeFileSync(path.join(root, "work", "notes.txt"), "b");
+  writeFileSync(path.join(root, "work", ".DS_Store"), "c");
+  expect([...readContentFiles(root).keys()]).toEqual(["site.md", "work/notes.txt"]);
 });

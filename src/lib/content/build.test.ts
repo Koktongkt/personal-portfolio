@@ -25,6 +25,20 @@ describe("valid files", () => {
     expect(content.entries).toEqual([]);
   });
 
+  it("lets a topic be hidden while projects still name it", () => {
+    const { content, issues } = build({ "topics/play.md": topic("show: no\n"), "work/desk.md": project("topic: play, agents\n") });
+    expect(issues).toEqual([]);
+    expect(content.topics.map((t) => t.slug)).toEqual(["agents", "decisions"]);
+    expect(content.projects[0].topics).toEqual(["agents"]);
+  });
+
+  it("does not mind capital letters in choices", () => {
+    const { content, issues } = build({ "journal/n.md": entry("topic: Agents\nshow: Yes\n").replace("kind: note", "kind: Finding"), "work/desk.md": project("show: NO\n") });
+    expect(issues).toEqual([]);
+    expect(content.entries[0]).toMatchObject({ kind: "finding", topics: ["agents"] });
+    expect(content.projects).toEqual([]);
+  });
+
   it("orders projects by order then title, with unordered ones last", () => {
     const { content } = build({ "work/c.md": project("", "Zed"), "work/b.md": project("", "Alpha"), "work/a.md": project("order: 2\n", "Two"), "work/d.md": project("order: 1\n", "One") });
     expect(content.projects.map((p) => p.title)).toEqual(["One", "Two", "Alpha", "Zed"]);
@@ -62,6 +76,8 @@ describe("mistakes", () => {
     ["an undescribed picture", { "work/desk.md": project("picture: a.webp\n") }, 'work/desk.md: "picture-text" is missing. Describe the picture for people who cannot see it.'],
     ["a bad link", { "work/desk.md": project("links:\n  Open: example.com\n") }, 'work/desk.md: the link "Open" is "example.com". Start it with https://'],
     ["a bad file name", { "work/My Desk.md": project() }, "work/My Desk.md: rename the file using small letters, numbers and dashes, such as my-desk.md."],
+    ["a file without .md", { "journal/my-entry": entry() }, "journal/my-entry: add .md to the end of the file name."],
+    ["a file of another kind", { "journal/my-entry.txt": entry() }, "journal/my-entry.txt: end the file name with .md instead."],
     ["a reserved topic name", { "topics/work.md": topic() }, 'topics/work.md: "work" is already a page on the site. Choose another name.'],
     ["two things with one name", { "work/note.md": project(), "journal/note.md": entry() }, 'work/note.md: "note" is also used by journal/note.md. Rename one of them.'],
     ["a file that cannot be read", { "journal/n.md": "hello" }, "journal/n.md: the file has to start with --- on its own line, above the settings."],

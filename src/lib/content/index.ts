@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildContent } from "./build";
 import type { Content } from "./types";
@@ -7,16 +7,16 @@ const ROOT = path.join(process.cwd(), "content");
 const FOLDERS = ["topics", "work", "journal"];
 
 /** Every content file by its path inside content/, such as "work/tradey-desk.md". Templates are left out. */
-export function readContentFiles(): Map<string, string> {
-  const names = [
-    ...readdirSync(ROOT).filter((name) => name === "site.md"),
-    ...FOLDERS.flatMap((folder) =>
-      readdirSync(path.join(ROOT, folder), { withFileTypes: true })
-        .filter((file) => file.isFile() && file.name.endsWith(".md"))
-        .map((file) => `${folder}/${file.name}`),
-    ),
-  ];
-  return new Map(names.map((name) => [name, readFileSync(path.join(ROOT, name), "utf8")]));
+export function readContentFiles(root = ROOT): Map<string, string> {
+  const names = FOLDERS.flatMap((folder) => {
+    // Git does not keep empty folders, so deleting the last entry also removes its folder.
+    if (!existsSync(path.join(root, folder))) return [];
+    return readdirSync(path.join(root, folder), { withFileTypes: true })
+      .filter((file) => file.isFile() && !file.name.startsWith("."))
+      .map((file) => `${folder}/${file.name}`);
+  });
+  if (existsSync(path.join(root, "site.md"))) names.unshift("site.md");
+  return new Map(names.map((name) => [name, readFileSync(path.join(root, name), "utf8")]));
 }
 
 let saved: Content | undefined;

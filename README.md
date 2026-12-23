@@ -1,74 +1,44 @@
-# KT — Personal Portfolio
+# KT
 
-A responsive personal portfolio built with Next.js 16, React 19, and TypeScript. It includes a live GitHub activity dashboard, contribution graph, pinned repositories, an interactive cursor ambience, and responsive sections for focus areas, selected work, the Hermes agent system, current focus, and contact details.
+Personal site at [portfolio-lilac-beta-40.vercel.app](https://portfolio-lilac-beta-40.vercel.app). It works like a terminal, and like a normal website for anyone who never types a command.
 
-## Run locally
+**To change what the site says, read [content/README.md](content/README.md).** Topics, projects and journal entries are text files in `content/`, and no code is involved.
 
-Requirements:
+## Run it
 
-- Node.js 20.9 or newer
-- npm
+Needs Node.js 22.12 or newer.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+| Command | What it does |
+|---|---|
+| `npm run check` | Reads the content files and lists anything to fix |
+| `npm test` | Tests the content reader and the commands |
+| `npm run lint` | Checks the code style |
+| `npm run build` | Runs `check`, then builds the site |
 
-## Quality checks
+## Release
 
-```bash
-npm run lint
-npm run build
-```
+Vercel builds the site whenever `main` changes. A mistake in a content file stops the build, and the live site stays as it was.
 
-## Deploy to Vercel
+`GITHUB_TOKEN` is optional. A read-only, fine-grained token raises GitHub's request limit for the activity page. Set it in Vercel and never commit it.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FKoktongkt%2Fpersonal-portfolio)
-
-Or import `Koktongkt/personal-portfolio` from the Vercel dashboard. Vercel detects Next.js automatically, so no custom build settings are required.
-
-- Framework preset: **Next.js**
-- Install command: `npm install`
-- Build command: `npm run build`
-- Output directory: leave unset
-
-The site uses Incremental Static Regeneration with a one-hour refresh interval for GitHub activity.
-
-### Optional environment variable
-
-The public GitHub integration works without credentials. For a higher GitHub API rate limit, create a read-only fine-grained GitHub token and add this variable in Vercel:
+## Where things are
 
 ```text
-GITHUB_TOKEN=your_read_only_token
+content/                  Everything people read
+public/pictures/          Pictures used by the content files
+scripts/check-content.ts  The check that runs before every release
+src/lib/content/          Reads and checks the content files
+src/lib/terminal/         Turns commands into places, and places into commands
+src/lib/github.ts         Live GitHub activity, refreshed hourly
+src/components/shell/     The prompt, lists, links and background that stay on screen
+src/components/screen/    What each kind of page prints
+src/app/                  Pages, styles and site settings
+docs/superpowers/         The design and the build plan
 ```
 
-Never commit a real token. `.env.example` documents the supported variable, while local `.env*` files remain ignored.
-
-## Live-data behavior
-
-- GitHub profile, repositories, and public activity use GitHub's public endpoints.
-- Pinned repositories are read from the public GitHub profile, with recently updated repositories as a fallback.
-- Contribution history uses a public contribution-data service.
-- External-data failures degrade gracefully instead of failing the deployment.
-
-## Project structure
-
-```text
-src/app/page.tsx              Page composition (sections in reading order)
-src/app/layout.tsx            Fonts, metadata, JSON-LD, global client helpers
-src/app/globals.css           Design tokens and the full visual system
-src/app/robots.ts, sitemap.ts Crawler metadata
-src/components/               Section and UI components (header, terminal, projects, GitHub panel, agents, cursor, WebGL)
-src/data/site.ts              Nav, socials, agents, focus areas, contact details
-src/data/featured-projects.ts Featured project content
-src/lib/github.ts             Server-side GitHub data integration
-public/                       Static assets
-```
-
-## Design notes
-
-- Fonts are Geist Sans, Geist Mono and Geist Pixel, self-hosted through the `geist` package, so builds never depend on a font CDN.
-- Colour, radius, spacing and easing tokens live at the top of `globals.css`.
-- Motion respects `prefers-reduced-motion`; the hero terminal sequence is CSS-only and renders complete without JavaScript.
+The background is Letter Glitch from [React Bits](https://reactbits.dev). Its licence is at the top of `src/components/letter-glitch/LetterGlitch.tsx`.
