@@ -4,7 +4,7 @@ import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react
 import RunLink from "./RunLink";
 import { useShell } from "./Shell";
 
-export type Row = { href: string; name: string; title: string; meta?: string; time?: { text: string; iso: string } };
+export type Row = { href: string; name: string; title: string; meta?: string; /** Keeps `meta` on phones, where it is usually left out. */ keep?: boolean; time?: { text: string; iso: string } };
 export type RowGroup = { label?: string; rows: Row[] };
 
 /** Rows with one always selected, moved by pointer, focus or arrow keys. */
@@ -47,7 +47,7 @@ export default function PickList({ groups, label, look, start = 4 }: { groups: R
                 >
                   <span className="name">{row.name}</span>
                   <span className="title">{row.title}</span>
-                  <span className="meta">
+                  <span className={row.keep ? "meta keep" : "meta"}>
                     {row.meta && <span>{row.meta}</span>}
                     {row.time && <time dateTime={row.time.iso}>{row.time.text}</time>}
                   </span>

@@ -66,7 +66,7 @@ below them. Put quotes around a value that has a colon in it: `title: "Agents: a
 | `video` | project | A short silent `.mp4` that plays over the picture. |
 | `links` | project, `site.md` | `Label: https://address`, one on each line, with two spaces in front. |
 | `agents`, `flow` | project | Draws a team of agents. See `work/hermes.md`. |
-| `hint` | topic | The small grey words on the right. |
+| `hint` | topic | The small grey words on the right. Beside `github/` your all-time contribution count shows instead, and these words show if GitHub cannot be reached. |
 | `order` | project, topic | 1 comes first. |
 | `show` | all | `yes` or `no`. Without it, the item is shown. |
 

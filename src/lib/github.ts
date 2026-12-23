@@ -42,6 +42,7 @@ export type GithubSnapshot = {
   profileUrl: string;
   publicRepos: number;
   contributionTotal: number;
+  contributionsAllTime?: number;
   contributions: Contribution[];
   activities: GithubActivity[];
 };
@@ -114,8 +115,14 @@ function selectActivities(events: GithubEvent[]): GithubActivity[] {
     }));
 }
 
+/** Every year on the public profile, added up. Nothing when the count cannot be reached. */
+export async function getAllTimeContributions(): Promise<number | undefined> {
+  const { total } = await fetchJson<{ total?: Record<string, number> }>(`${CONTRIBUTIONS_API}/${GITHUB_USERNAME}?y=all`, {});
+  return Object.values(total ?? {}).reduce((sum, year) => sum + year, 0) || undefined;
+}
+
 export async function getGithubSnapshot(): Promise<GithubSnapshot> {
-  const [profile, events, contributionData] = await Promise.all([
+  const [profile, events, contributionData, contributionsAllTime] = await Promise.all([
     fetchJson<GithubProfile>(`${GITHUB_API}/users/${GITHUB_USERNAME}`, { public_repos: 0 }),
     fetchJson<GithubEvent[]>(
       `${GITHUB_API}/users/${GITHUB_USERNAME}/events/public?per_page=30`,
@@ -125,6 +132,7 @@ export async function getGithubSnapshot(): Promise<GithubSnapshot> {
       `${CONTRIBUTIONS_API}/${GITHUB_USERNAME}?y=last`,
       { total: {}, contributions: [] },
     ),
+    getAllTimeContributions(),
   ]);
 
   return {
@@ -132,6 +140,7 @@ export async function getGithubSnapshot(): Promise<GithubSnapshot> {
     profileUrl: `https://github.com/${GITHUB_USERNAME}`,
     publicRepos: profile.public_repos,
     contributionTotal: contributionData.total.lastYear || 0,
+    contributionsAllTime,
     contributions: contributionData.contributions,
     activities: selectActivities(events),
   };
