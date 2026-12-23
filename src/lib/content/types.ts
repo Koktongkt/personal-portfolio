@@ -1,6 +1,7 @@
 export type Link = { label: string; href: string };
 export type Agent = { name: string; role: string; about: string };
-export type Picture = { file: string; text: string };
+/** `video` plays in place of the picture once it is ready. */
+export type Picture = { file: string; text: string; video?: string };
 
 export type Site = {
   /** Shown in the browser tab and search results. */

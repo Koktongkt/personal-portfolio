@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${GeistMono.variable} ${GeistPixelSquare.variable}`}>
       <body>
         <noscript>
-          <style>{".prompt{display:none!important}"}</style>
+          <style>{".prompt,.playback{display:none!important}"}</style>
         </noscript>
         <Shell tree={buildTree(content)}>{children}</Shell>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />

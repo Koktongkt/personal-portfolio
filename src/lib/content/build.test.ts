@@ -67,6 +67,12 @@ describe("valid files", () => {
   });
 });
 
+it("reads a video that goes with a picture", () => {
+  const { content, issues } = build({ "work/desk.md": project("picture: desk.webp\npicture-text: A desk\nvideo: desk.mp4\n") }, ["desk.webp", "desk.mp4"]);
+  expect(issues).toEqual([]);
+  expect(content.projects[0].picture).toEqual({ file: "desk.webp", text: "A desk", video: "desk.mp4" });
+});
+
 describe("mistakes", () => {
   it.each([
     ["a missing title", { "work/desk.md": "---\nsummary: A\n---" }, 'work/desk.md: "title" is missing.'],
@@ -78,6 +84,8 @@ describe("mistakes", () => {
     ["an unclear show", { "work/desk.md": project("show: maybe\n") }, 'work/desk.md: "show" is "maybe". Use yes or no.'],
     ["an order that is not a number", { "work/desk.md": project("order: first\n") }, 'work/desk.md: "order" is "first". Use a number.'],
     ["a misspelt setting", { "work/desk.md": project("topc: decisions\n") }, 'work/desk.md: "topc" is not a setting for a project. Check the spelling.'],
+    ["a video without a picture", { "work/desk.md": project("video: desk.mp4\n") }, 'work/desk.md: "video" needs a "picture" too. It shows until the video plays.'],
+    ["a video that will not play everywhere", { "work/desk.md": project("picture: a.webp\npicture-text: A\nvideo: desk.mov\n") }, 'work/desk.md: "video" is "desk.mov". Use an .mp4 file.'],
     ["an undescribed picture", { "work/desk.md": project("picture: a.webp\n") }, 'work/desk.md: "picture-text" is missing. Describe the picture for people who cannot see it.'],
     ["a bad link", { "work/desk.md": project("links:\n  Open: example.com\n") }, 'work/desk.md: the link "Open" is "example.com". Start it with https://'],
     ["a bad file name", { "work/My Desk.md": project() }, "work/My Desk.md: rename the file using small letters, numbers and dashes, such as my-desk.md."],
@@ -100,6 +108,10 @@ describe("mistakes", () => {
       'work/desk.md: the picture "gone.webp" is not in public/pictures.',
       'work/desk.md: the picture "also-gone.webp" is not in public/pictures.',
     ]);
+  });
+
+  it("finds a missing video", () => {
+    expect(messages({ "work/desk.md": project("picture: a.webp\npicture-text: A\nvideo: gone.mp4\n") }, ["a.webp"])).toEqual(['work/desk.md: the video "gone.mp4" is not in public/pictures.']);
   });
 
   it("reports every mistake at once, and a missing site file", () => {

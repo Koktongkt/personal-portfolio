@@ -41,6 +41,13 @@ remove it.
 Upload it to `public/pictures`, then use its file name in `picture:` or in the text:
 `![What it shows](my-picture.webp)`
 
+## Add a video
+
+A project can play a short, silent, looping video in place of its picture. Upload an `.mp4`
+to `public/pictures` and add `video: my-video.mp4` under `picture:`. Keep the picture: it
+shows until the video plays, and for people who turn motion off. Aim for 5 to 10 seconds,
+8:5 shape (1280 by 800) and under 2 MB.
+
 ## The settings
 
 Settings go between the two `---` lines, one on each line, as `name: value`. Your text goes
@@ -56,6 +63,7 @@ below them. Put quotes around a value that has a colon in it: `title: "Agents: a
 | `group` | project | The heading it sits under in Work. |
 | `stack` | project | What it is built with. |
 | `picture`, `picture-text` | project | The main picture, and what it shows. |
+| `video` | project | A short silent `.mp4` that plays over the picture. |
 | `links` | project, `site.md` | `Label: https://address`, one on each line, with two spaces in front. |
 | `agents`, `flow` | project | Draws a team of agents. See `work/hermes.md`. |
 | `hint` | topic | The small grey words on the right. |

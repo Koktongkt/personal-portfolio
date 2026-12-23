@@ -7,7 +7,7 @@ const DEFAULT_GROUP = "other experiments";
 const SETTINGS = {
   site: ["title", "headline", "message", "email", "links"],
   topic: ["title", "hint", "order", "show", "layout"],
-  project: ["title", "summary", "topic", "group", "stack", "picture", "picture-text", "links", "agents", "flow", "order", "show"],
+  project: ["title", "summary", "topic", "group", "stack", "picture", "picture-text", "video", "links", "agents", "flow", "order", "show"],
   entry: ["title", "date", "kind", "topic", "show"],
 };
 
@@ -129,8 +129,8 @@ const byOrder = <T extends { order: number; title: string }>(a: T, b: T) =>
 export function buildContent(files: Map<string, string>, pictures?: Set<string>): { content: Content; issues: Issue[] } {
   const issues: Issue[] = [];
   const names = new Map<string, string>();
-  const checkPicture = (reader: Reader, file: string) => {
-    if (pictures && !pictures.has(file.replace(/^\/?pictures\//, ""))) reader.report(`the picture "${file}" is not in public/pictures.`);
+  const checkPicture = (reader: Reader, file: string, kind = "picture") => {
+    if (pictures && !pictures.has(file.replace(/^\/?pictures\//, ""))) reader.report(`the ${kind} "${file}" is not in public/pictures.`);
   };
 
   /** Calls `read` for each file in a folder that is shown and can be read. */
@@ -212,6 +212,10 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
     reader.spelling("project", "a project");
     const picture = reader.text("picture");
     if (picture) checkPicture(reader, picture);
+    const video = reader.text("video");
+    if (video && !picture) reader.report('"video" needs a "picture" too. It shows until the video plays.');
+    else if (video && !/\.mp4$/i.test(video)) reader.report(`"video" is "${video}". Use an .mp4 file.`);
+    else if (video) checkPicture(reader, video, "video");
     projects.push({
       slug,
       title: reader.needed("title"),
@@ -219,7 +223,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
       topics: reader.topics(known, hiddenTopics),
       group: reader.text("group") ?? DEFAULT_GROUP,
       stack: reader.text("stack"),
-      picture: picture ? { file: picture, text: reader.needed("picture-text", " Describe the picture for people who cannot see it.") } : undefined,
+      picture: picture ? { file: picture, text: reader.needed("picture-text", " Describe the picture for people who cannot see it."), video } : undefined,
       links: reader.links(),
       agents: reader.agents(),
       flow: reader.list("flow").filter((step): step is string => typeof step === "string" && step !== ""),

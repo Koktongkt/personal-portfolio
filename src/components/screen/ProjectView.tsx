@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { splitLead } from "@/lib/content/lead";
 import type { Project } from "@/lib/content/types";
 import AgentTree from "./AgentTree";
 import Body from "./Body";
+import Shot from "./Shot";
 import Facts, { linkFacts, type Fact } from "./Facts";
 
 /** One project. `named` adds its name, for a topic that shows its only project directly. */
@@ -19,9 +19,7 @@ export default function ProjectView({ project, named }: { project: Project; name
       {project.agents.length > 0 && <AgentTree agents={project.agents} flow={project.flow} />}
       {project.picture ? (
         <div className="split">
-          <div className="shot">
-            <Image src={`/pictures/${project.picture.file}`} alt={project.picture.text} fill sizes="(max-width: 760px) 100vw, 50vw" preload />
-          </div>
+          <Shot picture={project.picture} />
           <Facts facts={facts} start={8} />
         </div>
       ) : (
