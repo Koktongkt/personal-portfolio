@@ -1,10 +1,16 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import type { Agent, Picture } from "@/lib/content/types";
+import type { Moment } from "@/lib/content/when";
+import EitherView from "@/components/screen/EitherView";
+import PreviewPane from "./PreviewPane";
 import RunLink from "./RunLink";
 import { useShell } from "./Shell";
 
-export type Row = { href: string; name: string; title: string; meta?: string; /** Keeps `meta` on phones, where it is usually left out. */ keep?: boolean; time?: { text: string; iso: string } };
+/** One of a picture, agents or text, and a few words about it. */
+export type Preview = { picture?: Picture; agents?: Agent[]; text?: string; note?: string };
+export type Row = { href: string; name: string; title: string; meta?: string; /** Keeps `meta` on phones, where it is usually left out. */ keep?: boolean; time?: Moment; preview?: Preview };
 export type RowGroup = { label?: string; rows: Row[] };
 
 /** Rows with one always selected, moved by pointer, focus or arrow keys. */
@@ -27,7 +33,10 @@ export default function PickList({ groups, label, look, start = 4 }: { groups: R
   };
 
   const selected = picked ?? rows[0]?.href;
-  return (
+  const shown = rows.find((row) => row.href === selected);
+  // With one item there is nothing to compare, so the list stands alone.
+  const previews = rows.length > 1 && rows.some((row) => row.preview);
+  const list = (
     <div ref={box} onKeyDown={onKey}>
       {groups.map((group, index) => (
         <div key={group.label ?? index} className="group">
@@ -49,7 +58,7 @@ export default function PickList({ groups, label, look, start = 4 }: { groups: R
                   <span className="title">{row.title}</span>
                   <span className={row.keep ? "meta keep" : "meta"}>
                     {row.meta && <span>{row.meta}</span>}
-                    {row.time && <time dateTime={row.time.iso}>{row.time.text}</time>}
+                    {row.time && <time dateTime={row.time.iso}><EitherView markdown={row.time.text} reader={row.time.long} /></time>}
                   </span>
                 </RunLink>
               </li>
@@ -57,6 +66,13 @@ export default function PickList({ groups, label, look, start = 4 }: { groups: R
           </ul>
         </div>
       ))}
+    </div>
+  );
+  if (!previews || !shown) return list;
+  return (
+    <div className="browse">
+      {list}
+      <PreviewPane row={shown} />
     </div>
   );
 }

@@ -48,6 +48,12 @@ to `public/pictures` and add `video: my-video.mp4` under `picture:`. Keep the pi
 shows until the video plays, and for people who turn motion off. Aim for 5 to 10 seconds,
 8:5 shape (1280 by 800) and under 2 MB.
 
+## How visitors see your journal
+
+You write markdown. Visitors see it that way at first, and a button on the journal flips it to a
+plain page with larger text and spelled-out dates. The site remembers their choice. You do not
+need to do anything for this.
+
 ## The settings
 
 Settings go between the two `---` lines, one on each line, as `name: value`. Your text goes

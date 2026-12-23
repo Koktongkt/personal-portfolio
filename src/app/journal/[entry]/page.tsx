@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import EntryView from "@/components/screen/EntryView";
+import JournalPage from "@/components/screen/JournalPage";
 import Screen from "@/components/screen/Screen";
 import { getContent } from "@/lib/content";
 import { when } from "@/lib/content/when";
@@ -30,8 +31,10 @@ export default async function EntryPage({ params }: PageProps<"/journal/[entry]"
   if (!entry) notFound();
   const next = entries[index + 1];
   return (
-    <Screen href={`/journal/${slug}`} title={entry.title} next={next && `/journal/${next.slug}`} article footAt={10}>
-      <EntryView entry={entry} />
-    </Screen>
+    <JournalPage>
+      <Screen href={`/journal/${slug}`} title={entry.title} next={next && `/journal/${next.slug}`} nextTitle={next?.title} article footAt={10}>
+        <EntryView entry={entry} />
+      </Screen>
+    </JournalPage>
   );
 }

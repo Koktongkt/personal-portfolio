@@ -4,6 +4,7 @@ import PickList from "@/components/shell/PickList";
 import Body from "@/components/screen/Body";
 import EntryView from "@/components/screen/EntryView";
 import GithubView from "@/components/screen/GithubView";
+import JournalPage from "@/components/screen/JournalPage";
 import ProjectView from "@/components/screen/ProjectView";
 import Screen from "@/components/screen/Screen";
 import { itemRow } from "@/components/screen/rows";
@@ -47,7 +48,9 @@ export default async function TopicPage({ params }: PageProps<"/[topic]">) {
       ) : only?.type === "work" ? (
         <ProjectView project={only.item} named />
       ) : only?.type === "journal" ? (
-        <EntryView entry={only.item} named />
+        <JournalPage>
+          <EntryView entry={only.item} named />
+        </JournalPage>
       ) : (
         !topic.body && <p className="quiet">Nothing here yet.</p>
       )}
