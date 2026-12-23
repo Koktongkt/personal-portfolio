@@ -1,35 +1,85 @@
-/* It moves in steps, like everything else here. */
+/* The outer box is placed by controller.ts. The skin inside has the shape of the headline's cursor, and does the acting. */
 .bot {
-  position: absolute; left: 0; bottom: 100%; transform-origin: 0 100%; cursor: pointer; touch-action: manipulation; will-change: transform;
+  position: absolute; z-index: 5; left: 0; top: 0; width: 25px; height: 37px; transform-origin: 0 100%;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .bot[hidden] { display: none; }
 .bot::before { content: ""; position: absolute; inset: -8px -10px -6px; }
-.bot::after { position: absolute; left: 100%; bottom: 80%; padding-left: 3px; color: var(--grey); font: 14px/1 var(--mono); }
+/* What it is thinking. Always the same size, however big the bot is. */
+.bot::after {
+  position: absolute; left: 100%; bottom: 82%; padding-left: 3px; color: var(--grey);
+  font: 14px/1 var(--mono); transform: scale(calc(1 / var(--scale, 1))); transform-origin: 0 100%;
+}
+.skin { position: absolute; inset: 0; background: var(--lime); transform-origin: 50% 100%; }
 
-.bot canvas { display: block; font-family: var(--mono); }
-
-/* The cursor look has the shape of the headline's cursor, so one can turn into the other. The others are drawn on the canvas. */
-.bot[data-look="cursor"] { background: var(--lime); }
-.bot[data-look="cursor"] canvas, .bot:not([data-look="cursor"]) i { display: none; }
+/* ── Eyes ── */
 .eye { position: absolute; top: 9px; left: 6px; width: 4px; height: 8px; background: var(--ground); transform: translate(var(--ex, 0), var(--ey, 0)); }
 .eye + .eye { left: 15px; }
+.bot .eye { animation: blink-eyes 4.6s steps(1) infinite; }
+
+/* ── Legs. Tucked away while it sits in the headline. ── */
 .leg { position: absolute; top: 100%; left: 4px; width: 5px; height: 6px; background: var(--lime); }
 .leg + .leg { left: 16px; }
-
-.bot[data-phase="waking"] .leg { height: 0; }
-.bot[data-phase="waking"] .eye { animation: open 1.5s steps(1) both; }
-.bot[data-phase="out"] .eye { animation: blink-eyes 4.6s steps(1) infinite; }
-.bot[data-mode="walk"] .leg, .bot[data-mode="run"] .leg, .bot[data-mode="leave"] .leg { animation: walk .32s steps(1) infinite; }
-.bot[data-mode="run"] .leg, .bot[data-mode="leave"] .leg { animation-duration: .14s; }
+.bot:is([data-mode="waking"], [data-mode="perch"]) .leg { height: 0; }
+.bot:is([data-mode="walk"], [data-mode="run"], [data-mode="leave"], [data-mode="held"], [data-mode="fall"]) .leg { animation: step .32s steps(1) infinite; }
+.bot:is([data-mode="run"], [data-mode="leave"], [data-mode="held"], [data-mode="fall"]) .leg { animation-duration: .16s; }
 .bot .leg + .leg { animation-direction: alternate-reverse; }
-.bot[data-mode="hop"]::after { content: "!"; color: var(--lime); }
-.bot[data-mode="sleep"]::after { content: "z"; animation: snore 2.4s steps(1) infinite; }
-.bot[data-mode="sleep"] .eye { height: 2px; margin-top: 5px; transform: none; animation: none; }
 
-/* Its place in the headline stays, hollow, until it comes back. */
-[data-bot="out"] .hero .block { background: none; box-shadow: inset 0 0 0 2px var(--edge); animation: none; }
+/* ── Waking, moving, being held ── */
+.bot[data-mode="waking"] .eye { animation: open 1.5s steps(1) both; }
+.bot[data-mode="run"] .skin, .bot[data-mode="leave"] .skin { transform: skewX(-5deg); }
+.bot:is([data-mode="down"], [data-mode="up"]) .skin { transform: scale(.92, 1.1); }
+.bot[data-mode="held"] { cursor: grabbing; }
+.bot[data-mode="held"] .skin { transform: rotate(var(--tilt, 0deg)) scale(.94, 1.08); transform-origin: 50% 10%; }
+.bot[data-mode="fall"] .skin { transform: rotate(var(--tilt, 0deg)); transform-origin: 50% 50%; }
+.bot:is([data-mode="held"], [data-mode="fall"]) .eye { width: 5px; height: 10px; animation: none; }
+.bot[data-mode="hop"]::after, .bot[data-mode="held"]::after { content: "!"; color: var(--lime); }
+
+/* ── Acts ── */
+.bot:is([data-mode="hop"], [data-act="bounce"], [data-act="dance"], [data-act="proud"]) .eye {
+  left: 5px; width: 6px; height: 6px; animation: none; clip-path: polygon(0 100%, 0 60%, 50% 0, 100% 60%, 100% 100%, 50% 45%);
+}
+.bot:is([data-mode="hop"], [data-act="bounce"], [data-act="dance"], [data-act="proud"]) .eye + .eye { left: 14px; }
+.bot[data-act="wink"] .eye + .eye { height: 2px; margin-top: 4px; animation: none; }
+.bot[data-act="wink"] .eye { animation: none; }
+.bot[data-act="stretch"] .skin { animation: stretch 1s steps(8) both; }
+.bot[data-act="stretch"] .eye { height: 2px; margin-top: 4px; animation: none; }
+.bot[data-act="bounce"] .skin, .bot[data-act="proud"] .skin { animation: bounce .52s steps(9) both; }
+.bot[data-act="dance"] .skin { animation: dance .6s steps(6) infinite; }
+.bot[data-act="dance"]::after { content: "♪"; color: var(--lime); animation: notes 1.2s steps(1) infinite; }
+.bot[data-act="sit"] .leg { height: 2px; }
+.bot[data-act="sit"] .skin { transform: translateY(4px); }
+.bot[data-act="peek"] .skin { transform: scale(1.04, .94); }
+.bot[data-act="peek"]::after { content: "?"; }
+.bot[data-act="nod"] .skin { transform: scale(1.04, .93); }
+.bot[data-act="land"] .skin { animation: land .42s steps(8) both; }
+.bot[data-act="dizzy"] .skin { animation: sway .5s steps(6) infinite; }
+.bot[data-act="dizzy"] .eye {
+  left: 4px; width: 7px; height: 7px; animation: none; transform: none;
+  clip-path: polygon(0 20%, 20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%);
+}
+.bot[data-act="dizzy"] .eye + .eye { left: 14px; }
+.bot[data-act="sleep"] .eye { height: 2px; margin-top: 5px; transform: none; animation: none; }
+.bot[data-act="sleep"] .skin { animation: breathe 3.2s steps(6) infinite; }
+.bot[data-act="sleep"]::after { content: "z"; animation: snore 2.4s steps(1) infinite; }
+/* Nothing to see here. Just an ordinary cursor. */
+.bot[data-act="pretend"] .eye { animation: none; height: 0; }
+.bot[data-act="pretend"] .skin { animation: blink 1s steps(1) infinite; }
+
+/* ── Its place in the headline: hollow while it is out, lit when it can be dropped there. ── */
+[data-bot] .hero .block { background: none; animation: none; }
+[data-bot="out"] .hero .block { box-shadow: inset 0 0 0 2px var(--edge); }
+[data-bot="near"] .hero .block { box-shadow: inset 0 0 0 2px var(--lime); }
+[data-held] body { cursor: grabbing; }
 
 @keyframes open { 0% { height: 0; } 30% { height: 2px; margin-top: 5px; } 45% { height: 8px; } 70% { height: 2px; margin-top: 5px; } 78% { height: 8px; } }
 @keyframes blink-eyes { 0% { height: 8px; } 94% { height: 2px; margin-top: 5px; } 97% { height: 8px; } }
-@keyframes walk { 0% { height: 6px; } 50% { height: 2px; } }
+@keyframes step { 0% { height: 6px; } 50% { height: 2px; } }
+@keyframes stretch { 0%, 100% { transform: none; } 45%, 65% { transform: scale(.88, 1.18); } 82% { transform: scale(1.08, .92); } }
+@keyframes bounce { 0%, 100% { transform: none; } 20% { transform: scale(1.14, .82); } 50% { transform: translateY(-5px) scale(.94, 1.08); } 78% { transform: scale(1.06, .94); } }
+@keyframes dance { 0%, 100% { transform: rotate(-8deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(8deg); } }
+@keyframes notes { 0% { content: "♪"; } 50% { content: "♫"; } }
+@keyframes land { 0% { transform: scale(1.24, .68); } 45% { transform: scale(.92, 1.1); } 75% { transform: scale(1.05, .95); } 100% { transform: none; } }
+@keyframes sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.03, .95); } }
 @keyframes snore { 0% { content: "z"; } 33% { content: "zz"; } 66% { content: "zzz"; } }

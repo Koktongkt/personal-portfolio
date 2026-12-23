@@ -1,7 +1,6 @@
-import { isLook, LOOKS, type Look } from "@/lib/bot/looks";
 import type { Place, Tree } from "./tree";
 
-export type Result = { go: string } | { bot: "on" | "off" | Look } | { error: string } | null;
+export type Result = { go: string } | { bot: "come" | "home" | "off" } | { error: string } | null;
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 const placeAt = (tree: Tree, href: string): Place => (has(tree.places, href) ? tree.places[href] : tree.places["/"]);
@@ -64,8 +63,9 @@ export function run(tree: Tree, here: string, cameFrom: string | null, text: str
 
   const direct = target ? undefined : Object.values(tree.places).find((candidate) => candidate.name === name.replace(/\/$/, ""));
   if (name === "bot" && !direct) {
-    const wish = target.toLowerCase() || "on";
-    return wish === "on" || wish === "off" || isLook(wish) ? { bot: wish } : { error: `bot: use ${LOOKS.join(", ")} or off` };
+    const wish = target.toLowerCase();
+    if (!wish || wish === "on") return { bot: "come" };
+    return wish === "home" || wish === "off" ? { bot: wish } : { error: "bot: use bot, bot home or bot off" };
   }
   return direct ? { go: direct.href } : { error: `command not found: ${typed}. Type help.` };
 }

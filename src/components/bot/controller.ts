@@ -1,219 +1,309 @@
-import { call, enter, hopHeight, leave, notice, poke, step, type Bot, type World } from "@/lib/bot/mind";
-import { isLook, type Look } from "@/lib/bot/looks";
-import { DRAWINGS } from "./drawings";
+import { call, enter, goHome, grab, hopHeight, leave, LEAP_MS, nod, poke, release, SETTLE_MS, step, stir, wakeUp, type Bot, type World } from "@/lib/bot/mind";
 
 const OFF_KEY = "bot";
-const LOOK_KEY = "bot-look";
-const BEAT_MS = 110;
-const WAKE_AFTER = 5000;
+const WAKE_AFTER = 4000;
 const RETURN_AFTER = 700;
-const WAKING_MS = 1500;
-const LEAP_MS = 760;
+/** The size of the bot on the prompt. In the headline it grows to the size of the cursor there. */
+const WIDTH = 25;
+const HEIGHT = 37;
+const LEGS = 6;
+/** Clear space it needs above the prompt, so it never walks over words or links. */
+const ROOM = HEIGHT + LEGS + 23;
 const LEAP_HEIGHT = 70;
-/** Clear space above its head for a hop, so it never covers words or links. */
-const HEADROOM = 23;
+/** Moving the pointer this far turns a click into a drag. */
+const DRAG_FROM = 6;
+const IN_HEADLINE = ["waking", "perch"];
 
-/*
- * cursor  not out yet: the block at the end of the headline is just a cursor
- * waking  it opens its eyes, still in the headline
- * down    it leaps to the prompt
- * out     it wanders along the prompt
- * up      it leaps back into the headline
- * away    it ran off by the edge
- * Only the cursor look wakes in the headline and leaps. The others come and go by the edge.
- */
-type Phase = "cursor" | "waking" | "down" | "out" | "up" | "away";
+/** A place on the page, measured from the top left of the frame. `y` is the bottom of its body. */
 type Spot = { x: number; y: number; scale: number };
+type Point = { x: number; y: number };
+type Page = { frame: DOMRect; floor: number; slot: Spot | null };
 
-/** Reads a remembered choice, or remembers a new one. */
-const stored = (key: string, value?: string) => {
+/** Reads the remembered choice, or remembers a new one. */
+const stored = (value?: "on" | "off") => {
   try {
-    if (value) localStorage.setItem(key, value);
-    return localStorage.getItem(key);
+    if (value) localStorage.setItem(OFF_KEY, value);
+    return localStorage.getItem(OFF_KEY);
   } catch {
     return null;
   }
 };
 
-export const chosenLook = (): Look => {
-  const look = stored(LOOK_KEY);
-  return isLook(look) ? look : "glitch";
-};
-export const chooseLook = (look: Look) => stored(LOOK_KEY, look);
-
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
-const prompt = () => document.querySelector(".prompt")!.getBoundingClientRect();
-
-function hasRoom(needed: number): boolean {
-  const last = document.getElementById("screen")?.lastElementChild;
-  return Boolean(last) && last!.getBoundingClientRect().bottom + window.scrollY + needed <= prompt().top;
-}
+const limit = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 export type BotControl = ReturnType<typeof createBot>;
 
 /** Moves one element around the page. It writes straight to the element, so React has nothing to redraw. */
-export function createBot(element: HTMLElement, look: Look) {
+export function createBot(element: HTMLElement) {
   const root = document.documentElement;
-  const { width, height, legs, leaps, start } = DRAWINGS[look];
-  const canvas = element.querySelector("canvas")!;
-  const paint = start?.(canvas);
-  const roomy = () => hasRoom(height + legs + HEADROOM);
-  element.dataset.look = look;
-  element.style.width = `${width}px`;
-  element.style.height = `${height}px`;
-  let phase: Phase = "cursor";
-  let bot: Bot = { x: 0, dir: 1, mode: "idle", left: 0, target: 0, quiet: 0, pokes: 0 };
+  const frame = element.parentElement!;
+  const prompt = frame.querySelector<HTMLElement>(".prompt")!;
+
+  /** Off, or not up yet: the block in the headline is an ordinary cursor. */
+  let bot: Bot | null = null;
   let home = false;
   /** Asked for before the home page was ready, so it comes out as soon as it is. */
   let wanted = false;
-  let clock = 0;
   let last = 0;
-  let frame = 0;
-  let from: Spot = { x: 0, y: 0, scale: 1 };
-  let seen: { x: number; y: number } | null = null;
-  let painted = "";
+  let request = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let spot: Spot = { x: 0, y: 0, scale: 1 };
+  /** Where a leap back to the headline began. */
+  let from: Spot = spot;
+  let leapMs = LEAP_MS;
+  let pointer: Point | null = null;
+  let press: { at: Point; id: number } | null = null;
+  let trail: Array<Point & { time: number }> = [];
+  let tilt = 0;
+  let turnedOff = false;
 
-  const world = (): World => {
-    const gutter = parseFloat(getComputedStyle(element.parentElement!).paddingLeft);
-    return { min: gutter, max: root.clientWidth - gutter - width, random: Math.random };
-  };
-
-  /** Where the headline's cursor is, measured from the top left corner of the prompt. */
-  const headline = (): Spot | null => {
+  const measure = (): Page => {
+    const box = frame.getBoundingClientRect();
     const block = document.querySelector(".hero .block")?.getBoundingClientRect();
-    return block ? { x: block.left, y: prompt().top - block.bottom, scale: block.height / height } : null;
+    return {
+      frame: box,
+      floor: prompt.getBoundingClientRect().top - box.top,
+      slot: block ? { x: block.left - box.left, y: block.bottom - box.top, scale: block.height / HEIGHT } : null,
+    };
   };
 
-  const place = ({ x, y, scale }: Spot) => {
-    element.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px) scale(${scale.toFixed(3)})`;
+  const world = ({ frame: box, floor } = measure()): World => {
+    const gutter = parseFloat(getComputedStyle(prompt).paddingLeft);
+    const words = document.getElementById("screen")?.lastElementChild?.getBoundingClientRect();
+    return {
+      min: gutter,
+      max: box.width - gutter - WIDTH,
+      // A page long enough to scroll has words right down to the prompt.
+      roomy: Boolean(words) && words!.bottom - box.top + ROOM <= Math.min(floor, prompt.getBoundingClientRect().top),
+      random: Math.random,
+    };
   };
 
-  const show = (next: Phase) => {
-    phase = next;
-    clock = 0;
-    element.hidden = next === "cursor" || next === "away";
-    element.dataset.phase = next;
-    // Leaves a hollow cursor in the headline, the way a terminal does when its cursor is elsewhere.
-    if (next === "cursor" || !leaps) delete root.dataset.bot;
-    else root.dataset.bot = "out";
-    cancelAnimationFrame(frame);
+  /** Over its place in the headline, or close enough. */
+  const isHome = ({ frame: box, slot }: Page) => {
+    if (!slot || !pointer) return false;
+    const height = slot.scale * HEIGHT;
+    const middle = { x: slot.x + (slot.scale * WIDTH) / 2, y: slot.y - height / 2 };
+    return Math.hypot(pointer.x - box.left - middle.x, pointer.y - box.top - middle.y) < Math.max(64, height);
+  };
+
+  /** Hollow while it is out, the way a terminal shows a cursor that is elsewhere. Lit when it can be dropped there. */
+  const mark = (page: Page) => {
+    const place = !bot || bot.mode === "gone" ? "" : IN_HEADLINE.includes(bot.mode) ? "in" : bot.mode === "held" && isHome(page) ? "near" : "out";
+    if (place) root.dataset.bot = place;
+    else delete root.dataset.bot;
+  };
+
+  const hide = () => {
+    cancelAnimationFrame(request);
+    element.hidden = true;
+    press = null;
+    delete root.dataset.held;
+  };
+
+  const run = () => {
+    cancelAnimationFrame(request);
     last = 0;
-    if (!element.hidden) frame = requestAnimationFrame(tick);
+    element.hidden = false;
+    request = requestAnimationFrame(tick);
   };
 
-  const draw = () => {
-    const x = Math.round(bot.x / 2) * 2;
-    place({ x, y: legs + hopHeight(bot), scale: 1 });
-    element.dataset.mode = bot.mode;
+  const retire = () => {
+    bot = null;
+    hide();
+    delete root.dataset.bot;
   };
 
-  /** Eyes follow the pointer, or face the way it is going. */
-  const watch = () => {
-    const box = element.getBoundingClientRect();
-    const moving = phase === "out" && bot.mode !== "idle" && bot.mode !== "hop";
-    const dx = moving ? bot.dir * 100 : seen ? seen.x - (box.left + box.width / 2) : bot.dir * 40;
-    const dy = moving || !seen ? 0 : seen.y - (box.top + box.height / 3);
-    const reach = Math.max(60, Math.hypot(dx, dy));
-    if (paint) {
-      const moment = { mode: bot.mode, beat: Math.floor(last / BEAT_MS), dir: bot.dir, lookX: Math.round((dx / reach) * 1.2), lookY: Math.round((dy / reach) * 0.8) };
-      // Between beats nothing has changed, so there is nothing to draw.
-      if (painted === (painted = JSON.stringify(moment))) return;
-      paint(moment);
-      return;
-    }
-    element.style.setProperty("--ex", `${Math.round((dx / reach) * 4)}px`);
-    element.style.setProperty("--ey", `${Math.round((dy / reach) * 3)}px`);
-  };
-
-  function tick(now: number) {
-    const dt = last ? Math.min(now - last, 50) : 16;
-    last = now;
-    clock += dt;
-    if (phase === "out") {
-      const before = bot;
-      bot = step(bot, dt, world());
-      if (bot.mode === "gone") return show("away");
-      if (bot !== before) draw();
-    } else {
-      const spot = headline();
-      if (!spot) return show("cursor");
-      const floor = { x: from.x, y: legs, scale: 1 };
-      if (phase === "waking") {
-        place(spot);
-        if (clock > WAKING_MS) {
-          from = { ...spot, x: Math.max(world().min, Math.min(spot.x + 30, world().max)) };
-          show("down");
-          return;
-        }
-      } else {
-        const t = Math.min(1, clock / LEAP_MS);
-        const [a, b] = phase === "down" ? [spot, floor] : [floor, spot];
-        place({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t * t) + 4 * LEAP_HEIGHT * t * (1 - t), scale: mix(a.scale, b.scale, t) });
-        if (t === 1 && phase === "up") return show("cursor");
-        if (t === 1) {
-          bot = { x: from.x, dir: 1, mode: "idle", left: 1600, target: 0, quiet: 0, pokes: 0 };
-          show("out");
-          return;
-        }
+  /** Where it should be drawn right now. */
+  const locate = (now: Bot, { frame: box, floor, slot }: Page, dt: number): Spot | null => {
+    const ground = floor - LEGS;
+    const ease = Math.min(1, dt / 55);
+    switch (now.mode) {
+      case "waking":
+      case "perch":
+        return slot;
+      case "down": {
+        if (!slot) return null;
+        const t = 1 - Math.max(0, now.left) / LEAP_MS;
+        return { x: mix(slot.x, now.x, t), y: mix(slot.y, ground, t * t) - 4 * LEAP_HEIGHT * t * (1 - t), scale: mix(slot.scale, 1, t) };
       }
+      case "up": {
+        if (!slot) return null;
+        const t = 1 - Math.max(0, now.left) / leapMs;
+        const arc = leapMs === LEAP_MS ? LEAP_HEIGHT : 0;
+        return { x: mix(from.x, slot.x, t), y: mix(from.y, slot.y, 1 - (1 - t) ** 2) - 4 * arc * t * (1 - t), scale: mix(from.scale, slot.scale, t) };
+      }
+      case "held": {
+        if (!pointer) return spot;
+        const scale = mix(spot.scale, slot && isHome({ frame: box, floor, slot }) ? slot.scale : 1.25, ease);
+        return {
+          x: mix(spot.x, pointer.x - box.left - (WIDTH * scale) / 2, ease * 1.6 > 1 ? 1 : ease * 1.6),
+          // Held by the top of its head, so the legs can dangle.
+          y: mix(spot.y, pointer.y - box.top + HEIGHT * scale * 0.72, ease * 1.6 > 1 ? 1 : ease * 1.6),
+          scale,
+        };
+      }
+      default:
+        return { x: now.x, y: ground - now.lift - hopHeight(now), scale: mix(spot.scale, 1, ease) };
     }
-    watch();
+  };
+
+  const draw = (now: Bot, dt: number, page: Page) => {
+    const next = locate(now, page, dt);
+    if (!next) return false;
+    if (now.mode === "held") tilt = mix(tilt, limit(((next.x - spot.x) / dt) * 26, 32), 0.2);
+    else if (now.mode === "fall") tilt = limit(now.vx * 30, 40);
+    else tilt = 0;
+    spot = next;
+    element.style.transform = `translate(${spot.x.toFixed(1)}px, ${(spot.y - HEIGHT).toFixed(1)}px) scale(${spot.scale.toFixed(3)})`;
+    element.style.setProperty("--scale", spot.scale.toFixed(2));
+    element.style.setProperty("--tilt", `${Math.round(tilt)}deg`);
+    element.dataset.mode = now.mode;
+    element.dataset.act = now.act;
+    watch(now, page);
+    mark(page);
+    return true;
+  };
+
+  /** Eyes follow the pointer, unless it is busy with something else. */
+  const watch = (now: Bot, { frame: box }: Page) => {
+    let x = now.dir * 1.5;
+    let y = 0;
+    if (now.mode === "walk" || now.mode === "run" || now.mode === "leave") x = now.dir * 4;
+    else if (now.mode === "fall") y = 3;
+    else if (now.act === "look") x = now.left > 1200 ? -4 : now.left > 600 ? 4 : 0;
+    else if (now.act === "peek") [x, y] = [0, 4];
+    else if (pointer && now.mode !== "held") {
+      const dx = pointer.x - box.left - spot.x - (WIDTH * spot.scale) / 2;
+      const dy = pointer.y - box.top - spot.y + HEIGHT * spot.scale * 0.65;
+      const reach = Math.max(60, Math.hypot(dx, dy));
+      [x, y] = [(dx / reach) * 4, (dy / reach) * 3];
+    }
+    element.style.setProperty("--ex", `${Math.round(x)}px`);
+    element.style.setProperty("--ey", `${Math.round(y)}px`);
+  };
+
+  const tick = (time: number) => {
+    if (!bot) return;
+    const dt = last ? Math.min(time - last, 50) : 16;
+    last = time;
+    const page = measure();
+    const before = bot.mode;
+    bot = step(bot, dt, world(page));
+    if (bot.mode === "gone") {
+      hide();
+      return mark(page);
+    }
+    if (bot.mode !== before) changed(page);
+    if (!draw(bot, dt, page)) return retire();
+    if (turnedOff && bot.mode === "perch") return retire();
     // Asleep it needs no drawing. Anything the visitor does wakes it.
-    if (phase !== "out" || bot.mode !== "sleep") frame = requestAnimationFrame(tick);
-  }
+    if (bot.act !== "sleep") request = requestAnimationFrame(tick);
+  };
+
+  /** Remembers where a leap starts and ends. */
+  const changed = (page: Page) => {
+    if (!bot) return;
+    if (bot.mode === "down" && page.slot) {
+      const { min, max } = world(page);
+      bot = { ...bot, x: Math.max(min, Math.min(page.slot.x + 30, max)), dir: 1 };
+    }
+    if (bot.mode === "up") {
+      from = spot;
+      leapMs = bot.left > SETTLE_MS ? LEAP_MS : SETTLE_MS;
+    }
+  };
+
+  /** Applies something the visitor did, and starts drawing again if it was asleep. */
+  const react = (change: (now: Bot) => Bot) => {
+    if (!bot || bot.mode === "gone") return;
+    const asleep = bot.act === "sleep";
+    const before = bot.mode;
+    bot = change(bot);
+    if (bot.mode !== before) changed(measure());
+    if (asleep && bot.act !== "sleep") run();
+  };
 
   const wake = (after: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!home || !roomy() || stored(OFF_KEY) === "off") return;
-      if (phase === "cursor" && leaps) show("waking");
-      else if (phase === "cursor" || phase === "away") {
-        // The first time, it comes in from the right.
-        if (phase === "cursor") bot = { ...bot, x: world().max + 80 };
-        bot = enter(bot, world());
-        show("out");
-      }
+      if (!home || stored() === "off" || !measure().slot) return;
+      if (!bot) bot = wakeUp(world());
+      else if (bot.mode === "gone") bot = enter(bot, world());
+      else return;
+      turnedOff = false;
+      spot = { ...spot, scale: 1 };
+      run();
+      if (wanted) react((now) => call(now, world().min, world()));
+      wanted = false;
     }, after);
   };
 
-  const stir = () => {
-    if (phase !== "out" || !home) return;
-    const asleep = bot.mode === "sleep";
-    bot = notice(bot);
-    if (asleep) show("out");
+  const drop = () => {
+    delete root.dataset.held;
+    press = null;
+    if (bot?.mode !== "held") return;
+    const page = measure();
+    const [first, end] = [trail[0], trail[trail.length - 1]];
+    const time = first && end ? Math.max(16, end.time - first.time) : 16;
+    const still = !end || performance.now() - end.time > 90;
+    react((now) =>
+      release(now, {
+        home: isHome(page),
+        x: spot.x,
+        lift: page.floor - LEGS - spot.y,
+        vx: still ? 0 : (end.x - first.x) / time,
+        vy: still ? 0 : (end.y - first.y) / time,
+      }, world(page)),
+    );
   };
 
-  const onPointer = (event: PointerEvent) => {
-    seen = { x: event.clientX, y: event.clientY };
-    stir();
+  const onDown = (event: PointerEvent) => {
+    // Keeps whatever was focused, such as the prompt, and stops text from being selected during a drag.
+    event.preventDefault();
+    if (!bot || event.button !== 0) return;
+    press = { at: { x: event.clientX, y: event.clientY }, id: event.pointerId };
+    trail = [];
+    element.setPointerCapture(event.pointerId);
   };
 
-  /** While typing, it looks at the words. */
+  const onMove = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    if (press?.id === event.pointerId) {
+      const time = performance.now();
+      trail = [...trail.filter((point) => time - point.time < 90), { ...pointer, time }];
+      if (bot && bot.mode !== "held" && Math.hypot(pointer.x - press.at.x, pointer.y - press.at.y) > DRAG_FROM && bot.mode !== "leave") {
+        root.dataset.held = "";
+        react(grab);
+      }
+    }
+    react(stir);
+  };
+
+  const onUp = (event: PointerEvent) => {
+    if (press?.id !== event.pointerId) return;
+    if (bot?.mode === "held") return drop();
+    press = null;
+    react((now) => poke(now, world()));
+  };
+
+  /** While typing, it looks at the words and nods along. */
   const onType = () => {
     const box = document.getElementById("cmd")?.getBoundingClientRect();
-    if (box) seen = { x: box.left + 40, y: box.top + box.height / 2 };
-    stir();
+    if (box) pointer = { x: box.left + 40, y: box.top + box.height / 2 };
+    react(nod);
   };
 
-  const onPoke = (event: PointerEvent) => {
-    // Keeps whatever was focused, such as the prompt.
-    event.preventDefault();
-    if (phase === "waking") clock = WAKING_MS;
-    if (phase !== "out") return;
-    const asleep = bot.mode === "sleep";
-    bot = poke(bot, world());
-    if (asleep) show("out");
-  };
-
+  /** Asleep in the headline it is not being drawn, so it has to be moved with the page. */
   const onResize = () => {
-    if (!home || phase === "cursor" || phase === "away") return wake(WAKE_AFTER);
-    if (!roomy()) show("cursor");
+    if (bot?.act === "sleep") react(stir);
   };
 
-  element.addEventListener("pointerdown", onPoke);
-  window.addEventListener("pointermove", onPointer, { passive: true });
-  window.addEventListener("pointerdown", onPointer, { passive: true });
+  element.addEventListener("pointerdown", onDown);
+  element.addEventListener("pointerup", onUp);
+  element.addEventListener("pointercancel", drop);
+  window.addEventListener("pointermove", onMove, { passive: true });
   window.addEventListener("resize", onResize);
   document.addEventListener("input", onType);
 
@@ -223,48 +313,56 @@ export function createBot(element: HTMLElement, look: Look) {
       home = atHome;
       clearTimeout(timer);
       if (atHome) {
-        if (phase === "out") bot = enter(bot, world());
-        else wake(wanted || phase === "away" ? RETURN_AFTER : WAKE_AFTER);
-        wanted = false;
-      } else if (phase === "out") {
-        bot = leave(bot, world());
-        show("out");
-      } else if (phase !== "away") show("cursor");
+        if (bot && bot.mode === "leave") {
+          bot = enter(bot, world());
+          run();
+        } else wake(wanted || bot ? RETURN_AFTER : WAKE_AFTER);
+      } else if (bot && ["idle", "walk", "run", "hop", "fall"].includes(bot.mode)) {
+        bot = leave({ ...bot, lift: 0 }, world());
+        run();
+      } else if (bot && bot.mode !== "leave" && bot.mode !== "gone") {
+        // Its place in the headline went with the page.
+        bot = { ...bot, mode: "gone", act: "none" };
+        hide();
+      }
     },
-    /** Asked for by name. Answers with the reason when it cannot come. */
+    /** Asked for by name: down from the headline, or over from wherever it is. Answers with the reason when it cannot come. */
     come(): string | null {
-      stored(OFF_KEY, "on");
-      wanted = phase !== "out";
-      if (home && !roomy()) return "the bot needs a taller window";
-      if (phase === "out") {
-        const input = document.getElementById("cmd")!.getBoundingClientRect();
-        bot = call(bot, input.left, world());
-        show("out");
-      } else if (home) wake(0);
+      stored("on");
+      turnedOff = false;
+      if (home && !world().roomy) {
+        if (!bot || bot.mode === "gone") wake(0);
+        return "the bot needs a taller window to come down";
+      }
+      if (home && bot && bot.mode !== "gone") {
+        react((now) => call(now, document.getElementById("cmd")!.getBoundingClientRect().left, world()));
+        return null;
+      }
+      wanted = true;
+      if (home) wake(0);
       return null;
     },
-    /** Back into the headline, until it is asked for again. */
+    /** Back up into the headline. */
+    climb() {
+      react(goHome);
+    },
+    /** An ordinary cursor again, until it is asked for. */
     dismiss() {
-      stored(OFF_KEY, "off");
+      stored("off");
       clearTimeout(timer);
-      if (phase === "out" && home && !leaps) {
-        bot = leave(bot, world());
-        show("out");
-      } else if (phase === "out" && home && headline()) {
-        from = { x: bot.x, y: legs, scale: 1 };
-        show("up");
-      } else if (phase !== "up") show("cursor");
+      turnedOff = true;
+      if (!bot || !home || IN_HEADLINE.includes(bot.mode) || bot.mode === "gone") retire();
+      else react(goHome);
     },
     destroy() {
       clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", onPointer);
-      window.removeEventListener("pointerdown", onPointer);
+      retire();
+      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("input", onType);
-      element.removeEventListener("pointerdown", onPoke);
-      element.hidden = true;
-      delete root.dataset.bot;
+      element.removeEventListener("pointerdown", onDown);
+      element.removeEventListener("pointerup", onUp);
+      element.removeEventListener("pointercancel", drop);
     },
   };
 }

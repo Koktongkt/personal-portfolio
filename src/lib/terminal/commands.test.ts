@@ -32,11 +32,11 @@ describe("run", () => {
   ])("%s explains itself", (text, error) => expect(go(text)).toEqual({ error }));
 
   it("calls the bot and sends it back", () => {
-    expect(go("bot")).toEqual({ bot: "on" });
-    expect(go("Bot on", "/work")).toEqual({ bot: "on" });
+    expect(go("bot")).toEqual({ bot: "come" });
+    expect(go("Bot on", "/work")).toEqual({ bot: "come" });
+    expect(go("bot home")).toEqual({ bot: "home" });
     expect(go("bot off")).toEqual({ bot: "off" });
-    expect(go("bot dance")).toEqual({ error: "bot: use glitch, cat, cursor or off" });
-    expect(go("bot Cat")).toEqual({ bot: "cat" });
+    expect(go("bot dance")).toEqual({ error: "bot: use bot, bot home or bot off" });
     expect(complete(tree, "/", "bo")).toBe("bot");
   });
 

@@ -126,8 +126,9 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
     setValue("");
     if ("error" in result) return setError(result.error);
     if (result.bot === "off") bot.current?.dismiss();
+    else if (result.bot === "home" && here === "/") bot.current?.climb();
     else {
-      const refusal = bot.current?.come(result.bot === "on" ? undefined : result.bot);
+      const refusal = bot.current?.come();
       if (refusal) return setError(refusal);
       if (here !== "/") leave("/");
     }
@@ -171,7 +172,6 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
           {children}
         </main>
         <form className="prompt" onSubmit={submit}>
-          <CursorBot home={here === "/"} ref={bot} />
           <label htmlFor="cmd">
             {promptPath(tree, here)} $<span className="unseen">Type a command, such as help</span>
           </label>
@@ -199,6 +199,7 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
             {list ? "↑↓ choose   enter open   tab complete" : here === "/" ? "tab complete" : "cd .. back   tab complete"}
           </span>
         </form>
+        <CursorBot home={here === "/"} ref={bot} />
       </div>
     </ShellContext>
   );
