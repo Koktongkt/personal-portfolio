@@ -15,8 +15,8 @@ export function generateMetadata(): Metadata {
     title: { default: site.title, template: "%s | KT" },
     description: site.message,
     alternates: { canonical: "/" },
-    openGraph: { siteName: "KT", type: "website", locale: "en", images: [{ url: "/og.png", width: 1200, height: 630, alt: `${site.title}: ${site.headline}` }] },
-    twitter: { card: "summary_large_image", images: ["/og.png"] },
+    openGraph: { siteName: "KT", type: "website", locale: "en", images: [{ url: "/share.png", width: 1200, height: 630, alt: `${site.title}: ${site.headline}` }] },
+    twitter: { card: "summary_large_image", images: ["/share.png"] },
   };
 }
 

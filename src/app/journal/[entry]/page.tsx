@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/journal/[entry]">
   return {
     title: entry.title,
     alternates: { canonical: `/journal/${slug}` },
-    openGraph: { type: "article", title: entry.title, url: `/journal/${slug}`, publishedTime: when(entry).iso, images: ["/og.png"] },
+    openGraph: { type: "article", title: entry.title, url: `/journal/${slug}`, publishedTime: when(entry).iso, images: ["/share.png"] },
   };
 }
 
