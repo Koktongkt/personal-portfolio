@@ -31,6 +31,15 @@ describe("run", () => {
     ["rm -rf /", "command not found: rm. Type help."], ["cd constructor", "not found: constructor"], ["__proto__", "command not found: __proto__. Type help."],
   ])("%s explains itself", (text, error) => expect(go(text)).toEqual({ error }));
 
+  it("calls the bot and sends it back", () => {
+    expect(go("bot")).toEqual({ bot: "come" });
+    expect(go("Bot on", "/work")).toEqual({ bot: "come" });
+    expect(go("bot home")).toEqual({ bot: "home" });
+    expect(go("bot off")).toEqual({ bot: "off" });
+    expect(go("bot dance")).toEqual({ error: "bot: use bot, bot home or bot off" });
+    expect(complete(tree, "/", "bo")).toBe("bot");
+  });
+
   it("ignores blank text", () => expect(go("   ")).toBeNull());
 
   it("moves relative to where it is", () => {
