@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistPixelSquare } from "geist/font/pixel/square";
 import Shell from "@/components/shell/Shell";
 import { getContent } from "@/lib/content";
+import { VIEW_SCRIPT } from "@/lib/journal-view";
 import { SITE_URL } from "@/lib/site-url";
 import { buildTree } from "@/lib/terminal/tree";
 import "./globals.css";
@@ -32,10 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     sameAs: content.site.links.map((link) => link.href),
   };
   return (
-    <html lang="en" className={`${GeistMono.variable} ${GeistPixelSquare.variable}`}>
+    <html lang="en" className={`${GeistMono.variable} ${GeistPixelSquare.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: VIEW_SCRIPT }} />
+      </head>
       <body>
         <noscript>
-          <style>{".prompt,.playback{display:none!important}"}</style>
+          <style>{".prompt,.playback,.flip{display:none!important}"}</style>
         </noscript>
         <Shell tree={buildTree(content)}>{children}</Shell>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />

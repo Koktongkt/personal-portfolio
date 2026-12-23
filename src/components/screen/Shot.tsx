@@ -9,8 +9,11 @@ const mayAutoplay = () =>
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
   !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
+/** Moving quickly through a list should not fetch every video on the way. */
+const SETTLE_MS = 250;
+
 /** A project's picture. Its video, if there is one, loads and plays only while it is on screen. */
-export default function Shot({ picture }: { picture: Picture }) {
+export default function Shot({ picture, preview = false }: { picture: Picture; preview?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const stopped = useRef(false);
   const [playing, setPlaying] = useState(false);
@@ -24,9 +27,12 @@ export default function Shot({ picture }: { picture: Picture }) {
       if (!entry.isIntersecting) player.pause();
       else if (!stopped.current) player.play().catch(() => {});
     }, { threshold: 0.25 });
-    watcher.observe(player);
-    return () => watcher.disconnect();
-  }, []);
+    const settle = setTimeout(() => watcher.observe(player), preview ? SETTLE_MS : 0);
+    return () => {
+      clearTimeout(settle);
+      watcher.disconnect();
+    };
+  }, [preview]);
 
   const toggle = () => {
     const player = video.current;
@@ -38,7 +44,7 @@ export default function Shot({ picture }: { picture: Picture }) {
 
   return (
     <div className="shot">
-      <Image src={`/pictures/${picture.file}`} alt={picture.text} fill sizes="(max-width: 760px) 100vw, 50vw" preload />
+      <Image src={`/pictures/${picture.file}`} alt={picture.text} fill sizes={preview ? "480px" : "(max-width: 760px) 100vw, 50vw"} preload={!preview} />
       {picture.video && (
         <>
           <video

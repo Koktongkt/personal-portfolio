@@ -4,12 +4,13 @@ import RunLink from "@/components/shell/RunLink";
 import { getContent } from "@/lib/content";
 import { commandFor, promptPath } from "@/lib/terminal/commands";
 import { buildTree } from "@/lib/terminal/tree";
+import EitherView from "./EitherView";
 import Line from "./Line";
 
-type ScreenProps = { href: string; title: string; next?: string; article?: boolean; footAt?: number; children?: ReactNode };
+type ScreenProps = { href: string; title: string; next?: string; /** Names the next page in the reader view. */ nextTitle?: string; article?: boolean; footAt?: number; children?: ReactNode };
 
 /** A page as command output: the command that opened it, a title, the content, and where to go next. */
-export default function Screen({ href, title, next, article, footAt = 18, children }: ScreenProps) {
+export default function Screen({ href, title, next, nextTitle, article, footAt = 18, children }: ScreenProps) {
   const tree = buildTree(getContent());
   const parent = tree.places[href]?.parent ?? "/";
   return (
@@ -25,7 +26,7 @@ export default function Screen({ href, title, next, article, footAt = 18, childr
         <BackLink />
         {next && (
           <RunLink href={next} className="cmd">
-            {commandFor(tree, href, next, null)}
+            <EitherView markdown={commandFor(tree, href, next, null)} reader={`Next: ${nextTitle ?? tree.places[next]?.name}`} />
           </RunLink>
         )}
       </Line>

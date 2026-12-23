@@ -101,6 +101,28 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
   background: rgb(10 10 11 / .86); box-shadow: 0 0 10px 8px rgb(10 10 11 / .86);
 }
 
+/* ── Preview. Only where there is room beside the list, and a row to point at. ── */
+.preview { display: none; }
+@media (min-width: 1200px) {
+  .browse { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 35vw, 560px); gap: 0 clamp(28px, 4vw, 56px); align-items: start; }
+  .browse .row { grid-template-columns: 16ch minmax(0, 1fr) auto; }
+  .browse .row.files { grid-template-columns: 26ch minmax(0, 1fr) auto; }
+  .browse .row .meta > span { display: none; } /* The preview says this. */
+  .preview { position: sticky; top: 20px; display: block; }
+}
+.preview .shot { animation-delay: 0s; animation-duration: .25s; }
+/* The whole panel opens the row, apart from the pause button. */
+.preview .open { position: absolute; z-index: 1; inset: 0; }
+.preview .shot { z-index: 2; pointer-events: none; }
+.preview .playback { pointer-events: auto; }
+.preview .note { min-height: 44px; display: flex; align-items: center; gap: 2ch; color: var(--grey); font-size: 15px; white-space: nowrap; overflow: hidden; }
+.preview .note span { color: var(--lime); }
+.words { padding: clamp(18px, 2vw, 28px); font-size: clamp(16px, 1.3vw, 18px); line-height: 1.7; }
+.words p { white-space: pre-line; }
+.words li { display: grid; grid-template-columns: 13ch minmax(0, 1fr); gap: 0 2ch; }
+.words li + li { margin-top: 10px; }
+.words b { color: var(--lime); }
+
 /* ── Pages ── */
 .ran { color: var(--grey); }
 .ran span { color: var(--lime); }
@@ -148,9 +170,40 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
 .read pre { padding: 16px 18px; overflow-x: auto; background: var(--bar); font: 15px/1.6 var(--mono); overflow-wrap: normal; }
 .read pre code { color: var(--ink); }
 .read blockquote { padding-left: 3ch; color: var(--grey); }
-.dateline { margin-bottom: 26px; display: flex; flex-wrap: wrap; gap: 0 2ch; color: var(--grey); }
-.dateline span { color: var(--ink); }
+.dateline { margin-bottom: 26px; color: var(--grey); }
+.dateline > span { color: var(--ink); }
 .named { margin-bottom: 8px; font-size: clamp(20px, 2vw, 26px); letter-spacing: -.04em; }
+
+/* ── Journal views. The same page, as markdown or as a plain page to read. ── */
+.as-reader { display: none; }
+.flip {
+  min-height: 44px; margin-left: auto; padding: 0 1.4ch; border: 1px solid var(--edge); border-radius: 0;
+  background: var(--ground); color: var(--ink); font: 15px/1 var(--mono); white-space: nowrap; cursor: pointer;
+}
+.journal .intro { max-width: none; }
+.journal .intro, .dateline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2ch; }
+.journal .dateline { max-width: 70ch; }
+
+[data-journal="reader"] .journal {
+  --reading: var(--font-geist-sans), system-ui, sans-serif;
+  .as-markdown, .ran, .row .name, .read h2 span, .preview .note span { display: none; }
+  .as-reader { display: inline; }
+  .heading, .intro p, .dateline, .named, .row, .words, .note, .foot, .read { font-family: var(--reading); }
+  .heading { padding-top: 0; letter-spacing: -.04em; font-weight: 600; }
+  .dateline { max-width: 660px; }
+  .dateline > span, .note { text-transform: capitalize; }
+  .row, .browse .row { grid-template-columns: minmax(0, 1fr) auto; font-size: 19px; letter-spacing: -.01em; }
+  .words { font-size: 19px; }
+  .read { max-width: 660px; font-size: 19px; line-height: 1.7; }
+  .read h2 { font-size: 24px; letter-spacing: -.02em; line-height: 1.3; }
+  .read h3 { font-size: 20px; }
+  .read h2 + * { margin-top: 10px; }
+  .read ul li::before { content: "•"; }
+  .read code { padding: .1em .35em; background: var(--bar); font: .9em var(--mono); }
+  .read pre code { padding: 0; background: none; font: inherit; }
+}
+/* Less going on behind the words while reading. */
+[data-journal="reader"] body:has(.journal) .backdrop { opacity: .16; }
 
 /* ── Agents ── */
 .tree { font-size: clamp(16px, 1.45vw, 19px); }
@@ -191,18 +244,19 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
 @media (hover: hover) {
   .cmd:hover, .latest a:hover { background: var(--ink); color: var(--ground); text-decoration: none; }
   .lk:hover { background: var(--lime); color: var(--ground); text-decoration: none; }
-  .playback:hover { background: var(--ink); color: var(--ground); }
+  .playback:hover, .flip:hover { background: var(--ink); color: var(--ground); }
   .cell:hover { outline: 2px solid var(--ink); }
 }
 
 /* ── Phone ── */
 @media (max-width: 760px) {
-  .row, .row.wide, .row.files { grid-template-columns: minmax(0, 1fr); padding: 9px 1.2ch; }
+  .row, .row.wide, .row.files, [data-journal="reader"] .journal .browse .row, [data-journal="reader"] .journal .row { grid-template-columns: minmax(0, 1fr); padding: 9px 1.2ch; }
   .row .name { font-size: 15px; }
   .row .meta { display: none; }
   .row .meta.keep { display: flex; font-size: 14px; }
   .row.files .meta { display: flex; font-size: 14px; }
   .row.files .meta > span { min-width: 0; }
+  .flip { margin-left: 0; }
   .keys { display: none; }
   .split, .node, .node.root { grid-template-columns: minmax(0, 1fr); }
   .facts > div { grid-template-columns: 8ch minmax(0, 1fr); }
