@@ -71,7 +71,7 @@ a:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--lime); 
 .backdrop.dim { opacity: .4; }
 
 /* ── Home ── */
-.hero { max-width: 12.5ch; margin: 0 0 clamp(28px, 3.4vw, 44px) -.03em; font-size: clamp(41px, 10.2vw, 142px); line-height: 1; letter-spacing: -.075em; }
+.hero { max-width: 12.5ch; margin: 0 0 clamp(28px, 3.4vw, 44px) -.03em; font-size: clamp(41px, 8.2vw, 112px); line-height: 1; letter-spacing: -.075em; }
 .hero .block { display: inline-block; width: .5em; height: .74em; margin-left: .14em; background: var(--lime); }
 .latest { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2ch; color: var(--grey); }
 .latest a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 5px; }
