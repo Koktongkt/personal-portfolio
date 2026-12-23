@@ -89,7 +89,17 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
 .row .name { color: var(--lime); }
 .row .meta { display: flex; gap: 2ch; color: var(--grey); font-size: 15px; letter-spacing: 0; }
 .row.files .meta > span { min-width: 8ch; }
+.row .name, .row .title { justify-self: start; }
 .row.on, .row.on span { background: var(--lime); color: var(--ground); }
+
+/* A soft dark patch behind the words, so the background letters fade there and nowhere else.
+   It sits below every row's text and the selected row, so it never dims its neighbours. */
+.group ul, .latest { isolation: isolate; }
+.row span:not(.meta), .latest > * { position: relative; }
+.row span:not(.meta)::before, .latest > *::before {
+  content: ""; position: absolute; z-index: -1; inset: 0;
+  background: rgb(10 10 11 / .86); box-shadow: 0 0 10px 8px rgb(10 10 11 / .86);
+}
 
 /* ── Pages ── */
 .ran { color: var(--grey); }
@@ -190,6 +200,7 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
   .row, .row.wide, .row.files { grid-template-columns: minmax(0, 1fr); padding: 9px 1.2ch; }
   .row .name { font-size: 15px; }
   .row .meta { display: none; }
+  .row .meta.keep { display: flex; font-size: 14px; }
   .row.files .meta { display: flex; font-size: 14px; }
   .row.files .meta > span { min-width: 0; }
   .keys { display: none; }

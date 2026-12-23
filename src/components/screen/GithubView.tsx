@@ -45,7 +45,10 @@ export default async function GithubView() {
             </div>
           </div>
           <Line at={16} as="p" className="legend">
-            <span>{count.format(github.contributionTotal)} contributions in the past 12 months</span>
+            <span>
+              {count.format(github.contributionTotal)} contributions in the past 12 months
+              {github.contributionsAllTime && `, ${count.format(github.contributionsAllTime)} all time`}
+            </span>
             <span aria-hidden="true">
               less <i className="l0" />
               <i className="l1" />

@@ -3,10 +3,24 @@ import RunLink from "@/components/shell/RunLink";
 import Line from "@/components/screen/Line";
 import { getContent } from "@/lib/content";
 import { when } from "@/lib/content/when";
+import { getAllTimeContributions } from "@/lib/github";
 
-export default function Home() {
+export const revalidate = 3600;
+
+export default async function Home() {
   const { site, topics, entries } = getContent();
   const latest = entries[0];
+  const contributions = topics.some((topic) => topic.layout === "github") ? await getAllTimeContributions() : undefined;
+  const rows = topics.map((topic) => {
+    const live = topic.layout === "github" && contributions;
+    return {
+      href: `/${topic.slug}`,
+      name: `${topic.slug}/`,
+      title: topic.title,
+      meta: live ? `${live.toLocaleString("en")} contributions, all time` : topic.hint,
+      keep: Boolean(live),
+    };
+  });
   return (
     <>
       <h1 className="ln hero">
@@ -15,7 +29,7 @@ export default function Home() {
       </h1>
       <PickList
         label="What I'm exploring"
-        groups={[{ rows: topics.map((topic) => ({ href: `/${topic.slug}`, name: `${topic.slug}/`, title: topic.title, meta: topic.hint })) }]}
+        groups={[{ rows }]}
       />
       {latest && (
         <Line at={9} as="p" className="latest">
