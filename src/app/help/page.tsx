@@ -18,6 +18,7 @@ export default function HelpPage() {
           { label: "cat", value: entries[0] ? `read a journal entry, such as cat ${entries[0].slug}.md` : "read a journal entry" },
           { label: "cd ..", value: "go back" },
           { label: "contact", value: "ways to reach me" },
+          { label: "bot", value: "call the cursor over. bot off sends it back" },
         ]}
       />
     </Screen>
