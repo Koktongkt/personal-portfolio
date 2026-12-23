@@ -127,7 +127,7 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
     if ("error" in result) return setError(result.error);
     if (result.bot === "off") bot.current?.dismiss();
     else {
-      const refusal = bot.current?.come();
+      const refusal = bot.current?.come(result.bot === "on" ? undefined : result.bot);
       if (refusal) return setError(refusal);
       if (here !== "/") leave("/");
     }

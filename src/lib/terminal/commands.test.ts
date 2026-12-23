@@ -35,7 +35,8 @@ describe("run", () => {
     expect(go("bot")).toEqual({ bot: "on" });
     expect(go("Bot on", "/work")).toEqual({ bot: "on" });
     expect(go("bot off")).toEqual({ bot: "off" });
-    expect(go("bot dance")).toEqual({ error: "bot: use bot or bot off" });
+    expect(go("bot dance")).toEqual({ error: "bot: use glitch, cat, cursor or off" });
+    expect(go("bot Cat")).toEqual({ bot: "cat" });
     expect(complete(tree, "/", "bo")).toBe("bot");
   });
 

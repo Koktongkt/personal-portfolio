@@ -1,12 +1,16 @@
-/* Same shape as the headline's cursor, so one can turn into the other. It moves in steps, like everything else here. */
+/* It moves in steps, like everything else here. */
 .bot {
-  position: absolute; left: 0; bottom: 100%; width: 25px; height: 37px; transform-origin: 0 100%;
-  background: var(--lime); cursor: pointer; touch-action: manipulation; will-change: transform;
+  position: absolute; left: 0; bottom: 100%; transform-origin: 0 100%; cursor: pointer; touch-action: manipulation; will-change: transform;
 }
 .bot[hidden] { display: none; }
 .bot::before { content: ""; position: absolute; inset: -8px -10px -6px; }
 .bot::after { position: absolute; left: 100%; bottom: 80%; padding-left: 3px; color: var(--grey); font: 14px/1 var(--mono); }
 
+.bot canvas { display: block; font-family: var(--mono); }
+
+/* The cursor look has the shape of the headline's cursor, so one can turn into the other. The others are drawn on the canvas. */
+.bot[data-look="cursor"] { background: var(--lime); }
+.bot[data-look="cursor"] canvas, .bot:not([data-look="cursor"]) i { display: none; }
 .eye { position: absolute; top: 9px; left: 6px; width: 4px; height: 8px; background: var(--ground); transform: translate(var(--ex, 0), var(--ey, 0)); }
 .eye + .eye { left: 15px; }
 .leg { position: absolute; top: 100%; left: 4px; width: 5px; height: 6px; background: var(--lime); }

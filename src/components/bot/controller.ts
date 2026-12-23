@@ -1,62 +1,77 @@
 import { call, enter, hopHeight, leave, notice, poke, step, type Bot, type World } from "@/lib/bot/mind";
+import { isLook, type Look } from "@/lib/bot/looks";
+import { DRAWINGS } from "./drawings";
 
 const OFF_KEY = "bot";
+const LOOK_KEY = "bot-look";
+const BEAT_MS = 110;
 const WAKE_AFTER = 5000;
 const RETURN_AFTER = 700;
 const WAKING_MS = 1500;
 const LEAP_MS = 760;
 const LEAP_HEIGHT = 70;
-const LEGS = 6;
-/** Clear space the bot needs above the prompt, so it never covers words or links. */
-const ROOM = 66;
+/** Clear space above its head for a hop, so it never covers words or links. */
+const HEADROOM = 23;
 
 /*
- * cursor  the block at the end of the headline is just a cursor
+ * cursor  not out yet: the block at the end of the headline is just a cursor
  * waking  it opens its eyes, still in the headline
  * down    it leaps to the prompt
  * out     it wanders along the prompt
  * up      it leaps back into the headline
- * away    it ran off when another page opened
+ * away    it ran off by the edge
+ * Only the cursor look wakes in the headline and leaps. The others come and go by the edge.
  */
 type Phase = "cursor" | "waking" | "down" | "out" | "up" | "away";
 type Spot = { x: number; y: number; scale: number };
 
-const stored = (value?: "on" | "off") => {
+/** Reads a remembered choice, or remembers a new one. */
+const stored = (key: string, value?: string) => {
   try {
-    if (value) localStorage.setItem(OFF_KEY, value);
-    return localStorage.getItem(OFF_KEY);
+    if (value) localStorage.setItem(key, value);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 };
 
+export const chosenLook = (): Look => {
+  const look = stored(LOOK_KEY);
+  return isLook(look) ? look : "glitch";
+};
+export const chooseLook = (look: Look) => stored(LOOK_KEY, look);
+
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
 const prompt = () => document.querySelector(".prompt")!.getBoundingClientRect();
 
-function hasRoom(): boolean {
+function hasRoom(needed: number): boolean {
   const last = document.getElementById("screen")?.lastElementChild;
-  return Boolean(last) && last!.getBoundingClientRect().bottom + window.scrollY + ROOM <= prompt().top;
+  return Boolean(last) && last!.getBoundingClientRect().bottom + window.scrollY + needed <= prompt().top;
 }
 
 export type BotControl = ReturnType<typeof createBot>;
 
 /** Moves one element around the page. It writes straight to the element, so React has nothing to redraw. */
-export function createBot(element: HTMLElement) {
+export function createBot(element: HTMLElement, look: Look) {
   const root = document.documentElement;
-  element.hidden = false;
-  const width = element.offsetWidth;
-  const height = element.offsetHeight;
-  element.hidden = true;
+  const { width, height, legs, leaps, start } = DRAWINGS[look];
+  const canvas = element.querySelector("canvas")!;
+  const paint = start?.(canvas);
+  const roomy = () => hasRoom(height + legs + HEADROOM);
+  element.dataset.look = look;
+  element.style.width = `${width}px`;
+  element.style.height = `${height}px`;
   let phase: Phase = "cursor";
   let bot: Bot = { x: 0, dir: 1, mode: "idle", left: 0, target: 0, quiet: 0, pokes: 0 };
   let home = false;
-  /** Asked for from another page, so it comes out as soon as the home page opens. */
+  /** Asked for before the home page was ready, so it comes out as soon as it is. */
   let wanted = false;
   let clock = 0;
   let last = 0;
   let frame = 0;
   let from: Spot = { x: 0, y: 0, scale: 1 };
-  let look: { x: number; y: number } | null = null;
+  let seen: { x: number; y: number } | null = null;
+  let painted = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const world = (): World => {
@@ -80,7 +95,7 @@ export function createBot(element: HTMLElement) {
     element.hidden = next === "cursor" || next === "away";
     element.dataset.phase = next;
     // Leaves a hollow cursor in the headline, the way a terminal does when its cursor is elsewhere.
-    if (next === "cursor") delete root.dataset.bot;
+    if (next === "cursor" || !leaps) delete root.dataset.bot;
     else root.dataset.bot = "out";
     cancelAnimationFrame(frame);
     last = 0;
@@ -89,7 +104,7 @@ export function createBot(element: HTMLElement) {
 
   const draw = () => {
     const x = Math.round(bot.x / 2) * 2;
-    place({ x, y: LEGS + hopHeight(bot), scale: 1 });
+    place({ x, y: legs + hopHeight(bot), scale: 1 });
     element.dataset.mode = bot.mode;
   };
 
@@ -97,9 +112,16 @@ export function createBot(element: HTMLElement) {
   const watch = () => {
     const box = element.getBoundingClientRect();
     const moving = phase === "out" && bot.mode !== "idle" && bot.mode !== "hop";
-    const dx = moving ? bot.dir * 100 : look ? look.x - (box.left + box.width / 2) : bot.dir * 40;
-    const dy = moving || !look ? 0 : look.y - (box.top + box.height / 3);
+    const dx = moving ? bot.dir * 100 : seen ? seen.x - (box.left + box.width / 2) : bot.dir * 40;
+    const dy = moving || !seen ? 0 : seen.y - (box.top + box.height / 3);
     const reach = Math.max(60, Math.hypot(dx, dy));
+    if (paint) {
+      const moment = { mode: bot.mode, beat: Math.floor(last / BEAT_MS), dir: bot.dir, lookX: Math.round((dx / reach) * 1.2), lookY: Math.round((dy / reach) * 0.8) };
+      // Between beats nothing has changed, so there is nothing to draw.
+      if (painted === (painted = JSON.stringify(moment))) return;
+      paint(moment);
+      return;
+    }
     element.style.setProperty("--ex", `${Math.round((dx / reach) * 4)}px`);
     element.style.setProperty("--ey", `${Math.round((dy / reach) * 3)}px`);
   };
@@ -116,7 +138,7 @@ export function createBot(element: HTMLElement) {
     } else {
       const spot = headline();
       if (!spot) return show("cursor");
-      const floor = { x: from.x, y: LEGS, scale: 1 };
+      const floor = { x: from.x, y: legs, scale: 1 };
       if (phase === "waking") {
         place(spot);
         if (clock > WAKING_MS) {
@@ -144,9 +166,11 @@ export function createBot(element: HTMLElement) {
   const wake = (after: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!home || !hasRoom() || stored() === "off") return;
-      if (phase === "cursor") show("waking");
-      if (phase === "away") {
+      if (!home || !roomy() || stored(OFF_KEY) === "off") return;
+      if (phase === "cursor" && leaps) show("waking");
+      else if (phase === "cursor" || phase === "away") {
+        // The first time, it comes in from the right.
+        if (phase === "cursor") bot = { ...bot, x: world().max + 80 };
         bot = enter(bot, world());
         show("out");
       }
@@ -161,14 +185,14 @@ export function createBot(element: HTMLElement) {
   };
 
   const onPointer = (event: PointerEvent) => {
-    look = { x: event.clientX, y: event.clientY };
+    seen = { x: event.clientX, y: event.clientY };
     stir();
   };
 
   /** While typing, it looks at the words. */
   const onType = () => {
     const box = document.getElementById("cmd")?.getBoundingClientRect();
-    if (box) look = { x: box.left + 40, y: box.top + box.height / 2 };
+    if (box) seen = { x: box.left + 40, y: box.top + box.height / 2 };
     stir();
   };
 
@@ -184,7 +208,7 @@ export function createBot(element: HTMLElement) {
 
   const onResize = () => {
     if (!home || phase === "cursor" || phase === "away") return wake(WAKE_AFTER);
-    if (!hasRoom()) show("cursor");
+    if (!roomy()) show("cursor");
   };
 
   element.addEventListener("pointerdown", onPoke);
@@ -209,9 +233,9 @@ export function createBot(element: HTMLElement) {
     },
     /** Asked for by name. Answers with the reason when it cannot come. */
     come(): string | null {
-      stored("on");
-      wanted = !home;
-      if (home && !hasRoom()) return "the bot needs a taller window";
+      stored(OFF_KEY, "on");
+      wanted = phase !== "out";
+      if (home && !roomy()) return "the bot needs a taller window";
       if (phase === "out") {
         const input = document.getElementById("cmd")!.getBoundingClientRect();
         bot = call(bot, input.left, world());
@@ -221,10 +245,13 @@ export function createBot(element: HTMLElement) {
     },
     /** Back into the headline, until it is asked for again. */
     dismiss() {
-      stored("off");
+      stored(OFF_KEY, "off");
       clearTimeout(timer);
-      if (phase === "out" && home && headline()) {
-        from = { x: bot.x, y: LEGS, scale: 1 };
+      if (phase === "out" && home && !leaps) {
+        bot = leave(bot, world());
+        show("out");
+      } else if (phase === "out" && home && headline()) {
+        from = { x: bot.x, y: legs, scale: 1 };
         show("up");
       } else if (phase !== "up") show("cursor");
     },
