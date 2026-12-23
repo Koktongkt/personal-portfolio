@@ -1,4 +1,5 @@
 ---
+title: KT personal portfolio
 headline: Agentic AI, put to work
 message: KT explores agentic AI. Projects, code and notes on what works.
 links:

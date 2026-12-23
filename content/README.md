@@ -11,7 +11,7 @@ site updates itself a minute or two later.
 
 | To change | Open |
 |---|---|
-| The headline, your email or your links | `site.md` |
+| The headline, the browser tab title, your email or your links | `site.md` |
 | A topic on the home page | `topics/` |
 | A project | `work/` |
 | A journal entry | `journal/` |

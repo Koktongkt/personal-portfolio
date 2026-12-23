@@ -2,7 +2,14 @@ export type Link = { label: string; href: string };
 export type Agent = { name: string; role: string; about: string };
 export type Picture = { file: string; text: string };
 
-export type Site = { headline: string; message: string; email?: string; links: Link[] };
+export type Site = {
+  /** Shown in the browser tab and search results. */
+  title: string;
+  headline: string;
+  message: string;
+  email?: string;
+  links: Link[];
+};
 
 export type Topic = {
   slug: string;

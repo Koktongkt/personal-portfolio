@@ -18,6 +18,11 @@ describe("valid files", () => {
     expect(content.topics[0]).toMatchObject({ layout: "list" });
   });
 
+  it("uses the site title when there is one, and the headline otherwise", () => {
+    expect(build({}).content.site.title).toBe("Hi");
+    expect(build({ "site.md": site.replace("headline", "title: KT personal portfolio\nheadline") }).content.site.title).toBe("KT personal portfolio");
+  });
+
   it("leaves hidden files out, and does not check half-filled ones", () => {
     const { content, issues } = build({ "work/draft.md": "---\ntitle:\nshow: no\n---", "journal/draft.md": "---\nkind: idea\nshow: no\n---" });
     expect(issues).toEqual([]);

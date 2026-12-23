@@ -5,7 +5,7 @@ const RESERVED = ["work", "journal", "contact", "help"];
 const FILE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DEFAULT_GROUP = "other experiments";
 const SETTINGS = {
-  site: ["headline", "message", "email", "links"],
+  site: ["title", "headline", "message", "email", "links"],
   topic: ["title", "hint", "order", "show", "layout"],
   project: ["title", "summary", "topic", "group", "stack", "picture", "picture-text", "links", "agents", "flow", "order", "show"],
   entry: ["title", "date", "kind", "topic", "show"],
@@ -168,7 +168,7 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
     }
   };
 
-  const site: Site = { headline: "", message: "", links: [] };
+  const site: Site = { title: "", headline: "", message: "", links: [] };
   const siteFile = files.get("site.md");
   const parsedSite = siteFile === undefined ? { error: "the file is missing." } : parseFile(siteFile);
   if ("error" in parsedSite) {
@@ -176,7 +176,8 @@ export function buildContent(files: Map<string, string>, pictures?: Set<string>)
   } else {
     const reader = new Reader("site.md", parsedSite.settings, issues);
     reader.spelling("site", "the site");
-    Object.assign(site, { headline: reader.needed("headline"), message: reader.needed("message"), email: reader.text("email"), links: reader.links() });
+    const headline = reader.needed("headline");
+    Object.assign(site, { title: reader.text("title") ?? headline, headline, message: reader.needed("message"), email: reader.text("email"), links: reader.links() });
     if (site.email && !/^\S+@\S+\.\S+$/.test(site.email)) reader.report(`"email" is "${site.email}". Write a full email address.`);
   }
 
