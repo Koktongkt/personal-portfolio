@@ -27,8 +27,8 @@ site updates itself a minute or two later.
 
 A project or journal entry appears in every topic you name: `topic: decisions, agents`.
 
-To show your email on the contact page, add this line to the settings in `site.md`:
-`email: you@example.com`
+To change the email on the contact page, edit this line in the settings of `site.md`. Delete the
+line to show no email: `email: you@example.com`
 
 ## Hide or remove something
 

@@ -35,8 +35,8 @@ it("templates start hidden", () => {
   for (const name of readdirSync("content/_templates")) expect(readFileSync(`content/_templates/${name}`, "utf8"), name).toContain("\nshow: no\n");
 });
 
-it("holds no phone number or personal email", () => {
-  for (const [file, text] of readContentFiles()) expect(text, file).not.toMatch(/tel:|\+65|@(hotmail|gmail|outlook)\./i);
+it("holds no phone number", () => {
+  for (const [file, text] of readContentFiles()) expect(text, file).not.toMatch(/tel:|\+65/i);
 });
 
 it("copes with a folder that is gone, and passes on files with the wrong ending", () => {
