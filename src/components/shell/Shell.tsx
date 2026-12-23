@@ -90,6 +90,8 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
       if (!list || !picked) return null;
       const next = list[(list.indexOf(picked) + by + list.length) % list.length];
       pick(next);
+      // Long lists run past the screen, so the page follows the selection.
+      document.querySelector(`.row[href="${next}"]`)?.scrollIntoView({ block: "nearest" });
       return next;
     },
     [list, pick, picked],
