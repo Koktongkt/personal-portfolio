@@ -126,11 +126,12 @@ export default function Shell({ tree, children }: { tree: Tree; children: ReactN
     setValue("");
     if ("error" in result) return setError(result.error);
     if (result.bot === "off") bot.current?.dismiss();
-    else if (result.bot === "home" && here === "/") bot.current?.climb();
-    else {
+    else if (result.bot === "home") {
+      bot.current?.climb();
+      if (here !== "/") leave("/");
+    } else {
       const refusal = bot.current?.come();
       if (refusal) return setError(refusal);
-      if (here !== "/") leave("/");
     }
     setError("");
   };

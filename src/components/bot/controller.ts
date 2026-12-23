@@ -1,4 +1,4 @@
-import { call, enter, goHome, grab, hopHeight, leave, LEAP_MS, nod, poke, release, SETTLE_MS, step, stir, wakeUp, type Bot, type World } from "@/lib/bot/mind";
+import { call, enter, goHome, grab, hopHeight, leave, LEAP_MS, moveOn, nod, poke, release, SETTLE_MS, step, stir, wakeUp, type Bot, type World } from "@/lib/bot/mind";
 
 const OFF_KEY = "bot";
 const WAKE_AFTER = 4000;
@@ -7,17 +7,22 @@ const RETURN_AFTER = 700;
 const WIDTH = 25;
 const HEIGHT = 37;
 const LEGS = 6;
-/** Clear space it needs above the prompt, so it never walks over words or links. */
+/** Clear space it needs above the prompt to come down on the home page, so it never walks over words or links there. */
 const ROOM = HEIGHT + LEGS + 23;
+/** Clear space it needs to stand up on the other pages. */
+const STANDING = HEIGHT + LEGS + 4;
+/** How much of it shows over the prompt when words are right behind it: just the eyes. */
+const PEEKING = 21;
 const LEAP_HEIGHT = 70;
 /** Moving the pointer this far turns a click into a drag. */
 const DRAG_FROM = 6;
 const IN_HEADLINE = ["waking", "perch"];
 
-/** A place on the page, measured from the top left of the frame. `y` is the bottom of its body. */
+/** A place in the window. `y` is the bottom of its body. */
 type Spot = { x: number; y: number; scale: number };
 type Point = { x: number; y: number };
-type Page = { frame: DOMRect; floor: number; slot: Spot | null };
+/** `floor` and `base` are the top and bottom of the prompt. `words` is where the last of the text ends. */
+type Page = { frame: DOMRect; floor: number; base: number; words: number; slot: Spot | null };
 
 /** Reads the remembered choice, or remembers a new one. */
 const stored = (value?: "on" | "off") => {
@@ -43,8 +48,12 @@ export function createBot(element: HTMLElement) {
   /** Off, or not up yet: the block in the headline is an ordinary cursor. */
   let bot: Bot | null = null;
   let home = false;
-  /** Asked for before the home page was ready, so it comes out as soon as it is. */
+  /** Asked for before it was out, so it does not keep the visitor waiting. */
   let wanted = false;
+  /** Asked to go back into the headline from another page. */
+  let homeward = false;
+  /** How far it is ducking behind the prompt right now. */
+  let duck = 0;
   let last = 0;
   let request = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,32 +69,35 @@ export function createBot(element: HTMLElement) {
 
   const measure = (): Page => {
     const box = frame.getBoundingClientRect();
+    const bar = prompt.getBoundingClientRect();
     const block = document.querySelector(".hero .block")?.getBoundingClientRect();
     return {
       frame: box,
-      floor: prompt.getBoundingClientRect().top - box.top,
-      slot: block ? { x: block.left - box.left, y: block.bottom - box.top, scale: block.height / HEIGHT } : null,
+      floor: bar.top,
+      base: bar.bottom,
+      words: document.getElementById("screen")?.lastElementChild?.getBoundingClientRect().bottom ?? 0,
+      slot: block ? { x: block.left, y: block.bottom, scale: block.height / HEIGHT } : null,
     };
   };
 
-  const world = ({ frame: box, floor } = measure()): World => {
+  const world = ({ frame: box, floor, words, slot } = measure()): World => {
     const gutter = parseFloat(getComputedStyle(prompt).paddingLeft);
-    const words = document.getElementById("screen")?.lastElementChild?.getBoundingClientRect();
     return {
       min: gutter,
       max: box.width - gutter - WIDTH,
-      // A page long enough to scroll has words right down to the prompt.
-      roomy: Boolean(words) && words!.bottom - box.top + ROOM <= Math.min(floor, prompt.getBoundingClientRect().top),
+      // Measured from the top of the page, so scrolling the home page does not make room.
+      roomy: !slot || words - box.top + ROOM <= floor,
+      headline: Boolean(slot),
       random: Math.random,
     };
   };
 
   /** Over its place in the headline, or close enough. */
-  const isHome = ({ frame: box, slot }: Page) => {
+  const isHome = ({ slot }: Page) => {
     if (!slot || !pointer) return false;
     const height = slot.scale * HEIGHT;
     const middle = { x: slot.x + (slot.scale * WIDTH) / 2, y: slot.y - height / 2 };
-    return Math.hypot(pointer.x - box.left - middle.x, pointer.y - box.top - middle.y) < Math.max(64, height);
+    return Math.hypot(pointer.x - middle.x, pointer.y - middle.y) < Math.max(64, height);
   };
 
   /** Hollow while it is out, the way a terminal shows a cursor that is elsewhere. Lit when it can be dropped there. */
@@ -116,7 +128,8 @@ export function createBot(element: HTMLElement) {
   };
 
   /** Where it should be drawn right now. */
-  const locate = (now: Bot, { frame: box, floor, slot }: Page, dt: number): Spot | null => {
+  const locate = (now: Bot, page: Page, dt: number): Spot | null => {
+    const { floor, slot } = page;
     const ground = floor - LEGS;
     const ease = Math.min(1, dt / 55);
     switch (now.mode) {
@@ -136,38 +149,48 @@ export function createBot(element: HTMLElement) {
       }
       case "held": {
         if (!pointer) return spot;
-        const scale = mix(spot.scale, slot && isHome({ frame: box, floor, slot }) ? slot.scale : 1.25, ease);
+        const scale = mix(spot.scale, slot && isHome(page) ? slot.scale : 1.25, ease);
         return {
-          x: mix(spot.x, pointer.x - box.left - (WIDTH * scale) / 2, ease * 1.6 > 1 ? 1 : ease * 1.6),
+          x: mix(spot.x, pointer.x - (WIDTH * scale) / 2, ease * 1.6 > 1 ? 1 : ease * 1.6),
           // Held by the top of its head, so the legs can dangle.
-          y: mix(spot.y, pointer.y - box.top + HEIGHT * scale * 0.72, ease * 1.6 > 1 ? 1 : ease * 1.6),
+          y: mix(spot.y, pointer.y + HEIGHT * scale * 0.72, ease * 1.6 > 1 ? 1 : ease * 1.6),
           scale,
         };
       }
       default:
-        return { x: now.x, y: ground - now.lift - hopHeight(now), scale: mix(spot.scale, 1, ease) };
+        return { x: now.x, y: ground + duck - now.lift - hopHeight(now), scale: mix(spot.scale, 1, ease) };
     }
   };
 
+  /** Words right behind it: it hides behind the prompt and looks over the edge. */
+  const depth = ({ floor, words, slot }: Page) => (!slot && words + STANDING > floor ? HEIGHT + LEGS - PEEKING : 0);
+
   const draw = (now: Bot, dt: number, page: Page) => {
+    duck = now.mode === "held" ? 0 : mix(duck, depth(page), Math.min(1, dt / 70));
+    if (Math.abs(duck - depth(page)) < 0.5) duck = depth(page);
     const next = locate(now, page, dt);
     if (!next) return false;
     if (now.mode === "held") tilt = mix(tilt, limit(((next.x - spot.x) / dt) * 26, 32), 0.2);
     else if (now.mode === "fall") tilt = limit(now.vx * 30, 40);
     else tilt = 0;
     spot = next;
-    element.style.transform = `translate(${spot.x.toFixed(1)}px, ${(spot.y - HEIGHT).toFixed(1)}px) scale(${spot.scale.toFixed(3)})`;
+    // In the headline it is part of the page and scrolls with it. Everywhere else it belongs to the prompt, which stays put.
+    const inPage = IN_HEADLINE.includes(now.mode);
+    const [x, y] = inPage ? [spot.x - page.frame.left, spot.y - HEIGHT - page.frame.top] : [spot.x, spot.y - page.base];
+    element.dataset.place = inPage ? "page" : "prompt";
+    element.toggleAttribute("data-ducked", duck > 4);
+    element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${spot.scale.toFixed(3)})`;
     element.style.setProperty("--scale", spot.scale.toFixed(2));
     element.style.setProperty("--tilt", `${Math.round(tilt)}deg`);
     element.dataset.mode = now.mode;
     element.dataset.act = now.act;
-    watch(now, page);
+    watch(now);
     mark(page);
     return true;
   };
 
   /** Eyes follow the pointer, unless it is busy with something else. */
-  const watch = (now: Bot, { frame: box }: Page) => {
+  const watch = (now: Bot) => {
     let x = now.dir * 1.5;
     let y = 0;
     if (now.mode === "walk" || now.mode === "run" || now.mode === "leave") x = now.dir * 4;
@@ -175,8 +198,8 @@ export function createBot(element: HTMLElement) {
     else if (now.act === "look") x = now.left > 1200 ? -4 : now.left > 600 ? 4 : 0;
     else if (now.act === "peek") [x, y] = [0, 4];
     else if (pointer && now.mode !== "held") {
-      const dx = pointer.x - box.left - spot.x - (WIDTH * spot.scale) / 2;
-      const dy = pointer.y - box.top - spot.y + HEIGHT * spot.scale * 0.65;
+      const dx = pointer.x - spot.x - (WIDTH * spot.scale) / 2;
+      const dy = pointer.y - spot.y + HEIGHT * spot.scale * 0.65;
       const reach = Math.max(60, Math.hypot(dx, dy));
       [x, y] = [(dx / reach) * 4, (dy / reach) * 3];
     }
@@ -191,15 +214,12 @@ export function createBot(element: HTMLElement) {
     const page = measure();
     const before = bot.mode;
     bot = step(bot, dt, world(page));
-    if (bot.mode === "gone") {
-      hide();
-      return mark(page);
-    }
+    if (bot.mode === "gone") return retire();
     if (bot.mode !== before) changed(page);
     if (!draw(bot, dt, page)) return retire();
     if (turnedOff && bot.mode === "perch") return retire();
     // Asleep it needs no drawing. Anything the visitor does wakes it.
-    if (bot.act !== "sleep") request = requestAnimationFrame(tick);
+    if (bot.act !== "sleep" || duck !== depth(page)) request = requestAnimationFrame(tick);
   };
 
   /** Remembers where a leap starts and ends. */
@@ -228,10 +248,11 @@ export function createBot(element: HTMLElement) {
   const wake = (after: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!home || stored() === "off" || !measure().slot) return;
-      if (!bot) bot = wakeUp(world());
-      else if (bot.mode === "gone") bot = enter(bot, world());
-      else return;
+      if (stored() === "off" || (bot && bot.mode !== "gone")) return;
+      const here = world();
+      // Its first time on the home page it wakes up in the headline. Anywhere else it comes in from the side.
+      bot = here.headline && !bot ? wakeUp(here) : enter(bot ?? wakeUp(here), here);
+      duck = depth(measure());
       turnedOff = false;
       spot = { ...spot, scale: 1 };
       run();
@@ -295,70 +316,73 @@ export function createBot(element: HTMLElement) {
     react(nod);
   };
 
-  /** Asleep in the headline it is not being drawn, so it has to be moved with the page. */
-  const onResize = () => {
-    if (bot?.act === "sleep") react(stir);
+  /** Asleep it is not being drawn, so it has to be told when the page moves or changes size. */
+  const onShift = () => {
+    if (bot?.act === "sleep") run();
   };
 
   element.addEventListener("pointerdown", onDown);
   element.addEventListener("pointerup", onUp);
   element.addEventListener("pointercancel", drop);
   window.addEventListener("pointermove", onMove, { passive: true });
-  window.addEventListener("resize", onResize);
+  window.addEventListener("resize", onShift);
+  window.addEventListener("scroll", onShift, { passive: true });
   document.addEventListener("input", onType);
 
   return {
-    /** The page changed. The bot lives on the home page only. */
+    /** The page changed. If it is out, it comes along. */
     visit(atHome: boolean) {
       home = atHome;
+      const climbing = homeward;
+      homeward = false;
       clearTimeout(timer);
-      if (atHome) {
-        if (bot && bot.mode === "leave") {
-          bot = enter(bot, world());
-          run();
-        } else wake(wanted || bot ? RETURN_AFTER : WAKE_AFTER);
-      } else if (bot && ["idle", "walk", "run", "hop", "fall"].includes(bot.mode)) {
-        bot = leave({ ...bot, lift: 0 }, world());
-        run();
-      } else if (bot && bot.mode !== "leave" && bot.mode !== "gone") {
-        // Its place in the headline went with the page.
+      if (!bot || bot.mode === "gone") return wake(wanted || bot ? RETURN_AFTER : WAKE_AFTER);
+      if (!atHome && IN_HEADLINE.includes(bot.mode)) {
+        // The headline went with the page, and the bot with it. It turns up from the side in a moment.
         bot = { ...bot, mode: "gone", act: "none" };
         hide();
+        return wake(RETURN_AFTER);
       }
+      const page = measure();
+      if (!page.slot && (bot.mode === "down" || bot.mode === "up")) {
+        bot = release(bot, { home: false, x: spot.x, lift: page.floor - LEGS - spot.y, vx: 0, vy: 0 }, world(page));
+      } else if (!IN_HEADLINE.includes(bot.mode)) bot = climbing ? goHome(bot, world(page)) : moveOn(bot, world(page));
+      if (bot.mode === "up") changed(page);
+      run();
     },
     /** Asked for by name: down from the headline, or over from wherever it is. Answers with the reason when it cannot come. */
     come(): string | null {
       stored("on");
       turnedOff = false;
-      if (home && !world().roomy) {
-        if (!bot || bot.mode === "gone") wake(0);
-        return "the bot needs a taller window to come down";
+      const here = world();
+      if (bot && bot.mode !== "gone") {
+        if (here.roomy) react((now) => call(now, document.getElementById("cmd")!.getBoundingClientRect().left, here));
+      } else {
+        wanted = here.roomy;
+        wake(0);
       }
-      if (home && bot && bot.mode !== "gone") {
-        react((now) => call(now, document.getElementById("cmd")!.getBoundingClientRect().left, world()));
-        return null;
-      }
-      wanted = true;
-      if (home) wake(0);
-      return null;
+      return here.roomy ? null : "the bot needs a taller window to come down";
     },
-    /** Back up into the headline. */
+    /** Back up into the headline, once the home page is open. */
     climb() {
-      react(goHome);
+      if (home) react((now) => goHome(now, world()));
+      else homeward = true;
     },
     /** An ordinary cursor again, until it is asked for. */
     dismiss() {
       stored("off");
       clearTimeout(timer);
       turnedOff = true;
-      if (!bot || !home || IN_HEADLINE.includes(bot.mode) || bot.mode === "gone") retire();
-      else react(goHome);
+      if (!bot || bot.mode === "gone" || IN_HEADLINE.includes(bot.mode)) retire();
+      else if (home) react((now) => goHome(now, world()));
+      else react((now) => leave({ ...now, act: "none" }, world()));
     },
     destroy() {
       clearTimeout(timer);
       retire();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onShift);
+      window.removeEventListener("scroll", onShift);
       document.removeEventListener("input", onType);
       element.removeEventListener("pointerdown", onDown);
       element.removeEventListener("pointerup", onUp);
