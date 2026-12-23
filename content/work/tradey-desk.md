@@ -5,7 +5,8 @@ topic: decisions
 group: agentic AI
 stack: Python, multi-agent
 picture: tradey-desk.webp
-picture-text: Tradey Desk dashboard showing desk status and paper balance
+picture-text: Tradey Desk dashboard comparing the paper portfolio with the S&P 500
+video: tradey-desk.mp4
 links:
   Open: https://tradey-desk-psi.vercel.app
   Code: https://github.com/Koktongkt/tradey-desk

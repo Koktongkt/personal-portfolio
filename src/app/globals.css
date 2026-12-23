@@ -33,7 +33,7 @@ h1, h2, h3, p, ul, ol, dl, dd, pre, blockquote { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, b { font-weight: 500; }
 a { color: inherit; text-decoration: none; }
-a:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 ::selection { background: var(--lime); color: var(--ground); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -105,6 +105,13 @@ a:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--lime); 
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px clamp(28px, 4vw, 56px); align-items: center; }
 .shot { position: relative; aspect-ratio: 8 / 5; overflow: hidden; background: var(--bar); }
 .shot img { object-fit: cover; }
+.shot::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--edge); pointer-events: none; }
+.shot video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.shot video.started { opacity: 1; }
+.playback {
+  position: absolute; right: 0; bottom: 0; min-width: 44px; min-height: 44px; padding: 0 1.4ch; border: 0; border-radius: 0;
+  background: var(--bar); color: var(--ink); font: 14px/1 var(--mono); cursor: pointer;
+}
 
 .facts { display: grid; gap: 14px; }
 .facts > div { display: grid; grid-template-columns: 10ch minmax(0, 1fr); gap: 0 2ch; align-items: baseline; }
@@ -174,6 +181,7 @@ a:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--lime); 
 @media (hover: hover) {
   .cmd:hover, .latest a:hover { background: var(--ink); color: var(--ground); text-decoration: none; }
   .lk:hover { background: var(--lime); color: var(--ground); text-decoration: none; }
+  .playback:hover { background: var(--ink); color: var(--ground); }
   .cell:hover { outline: 2px solid var(--ink); }
 }
 
