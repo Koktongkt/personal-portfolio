@@ -43,14 +43,14 @@ a:focus-visible, button:focus-visible, [tabindex="0"]:focus-visible { outline: 2
 .top nav { display: flex; margin-right: -1ch; }
 .mark { min-height: 44px; display: flex; align-items: center; font: 24px/1 var(--pixel); }
 .mark span { color: var(--lime); }
-#screen { flex: 1; min-width: 0; padding: clamp(20px, 2.6vw, 36px) var(--gutter) 40px; outline: 0; }
+#screen { flex: 1; min-width: 0; padding: clamp(20px, 2.6vw, 36px) var(--gutter) 52px; outline: 0; }
 
 .cmd { min-height: 44px; padding: 0 1ch; display: inline-flex; align-items: center; }
 .cmd[aria-current] { background: var(--ink); color: var(--ground); }
 
 /* The prompt stays at the bottom, like the last line of a terminal. */
 .prompt {
-  position: sticky; bottom: 0; min-height: var(--bar-height); padding: 0 var(--gutter);
+  position: sticky; z-index: 6; bottom: 0; min-height: var(--bar-height); padding: 0 var(--gutter);
   display: flex; align-items: center; gap: 1ch; background: var(--bar); border-top: 1px solid var(--edge);
 }
 .prompt:focus-within { border-color: var(--lime); }

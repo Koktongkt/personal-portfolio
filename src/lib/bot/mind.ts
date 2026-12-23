@@ -29,8 +29,15 @@ export type Bot = {
   pokes: number;
 };
 
-/** `roomy` is false when words or links are too close to the prompt for the bot to walk there. */
-export type World = { min: number; max: number; roomy: boolean; random: () => number };
+export type World = {
+  min: number;
+  max: number;
+  /** False when it should stay in the headline, because there is no space on the prompt. */
+  roomy: boolean;
+  /** Whether this page has the headline to go back to. Without it, the bot simply stays on the prompt. */
+  headline: boolean;
+  random: () => number;
+};
 
 export type Drop = { home: boolean; x: number; lift: number; vx: number; vy: number };
 
@@ -87,7 +94,7 @@ function linger(bot: Bot, world: World): Bot {
   if (bot.act !== "none") return { ...rest(bot, world), pokes: bot.act === "bounce" ? bot.pokes : 0 };
   if (bot.quiet > SLEEP_AFTER) return { ...bot, act: "sleep", pokes: 0 };
   if (bot.mode === "perch") return bot.stay <= 0 && world.roomy ? leap(bot, "down") : act(bot, pickOne(world, HEADLINE_ACTS));
-  if (bot.stay <= 0) return leap(bot, "up");
+  if (bot.stay <= 0 && world.headline) return leap(bot, "up");
   return world.random() < 0.45 ? act(bot, pickOne(world, PROMPT_ACTS)) : stroll({ ...bot, pokes: 0 }, world);
 }
 
@@ -183,15 +190,21 @@ export function call(bot: Bot, x: number, world: World): Bot {
   return { ...head(awake, "run", within(x, world)), pokes: 0, stay: promptStay(world) };
 }
 
-export const goHome = (bot: Bot): Bot => (["idle", "walk", "run", "hop"].includes(bot.mode) ? leap(stir(bot), "up") : stir(bot));
+export const goHome = (bot: Bot, { headline }: World): Bot =>
+  headline && ["idle", "walk", "run", "hop"].includes(bot.mode) ? leap(stir(bot), "up") : stir(bot);
+
+/** Another page opened while it was out. It carries on, and does not rush off to the headline. */
+export const moveOn = (bot: Bot, world: World): Bot => ({ ...stir(bot), stay: promptStay(world) });
 
 export const leave = (bot: Bot, { min, max }: World): Bot => head(bot, "leave", bot.x - min < max - bot.x ? -OUTSIDE : max + OUTSIDE);
 
-/** Back on the home page: already in the headline, or strolling in from the edge. */
+/** Turning up on a page: already in the headline, if there is one, or strolling in from either side. */
 export function enter(bot: Bot, world: World): Bot {
   const fresh = { ...bot, quiet: 0, pokes: 0, lift: 0 };
-  if (!world.roomy || world.random() < 0.5) return rest({ ...fresh, mode: "perch", stay: headlineStay(world) }, world);
-  return { ...head(fresh, "walk", bot.x < world.min ? within(world.min + 60, world) : within(world.max - 60, world)), stay: promptStay(world) };
+  if (world.headline && (!world.roomy || world.random() < 0.5)) return rest({ ...fresh, mode: "perch", stay: headlineStay(world) }, world);
+  const left = world.random() < 0.5;
+  const outside = { ...fresh, x: left ? -OUTSIDE : world.max + OUTSIDE };
+  return { ...head(outside, "walk", within(left ? world.min + 60 : world.max - 60, world)), stay: promptStay(world) };
 }
 
 export function hopHeight({ mode, left }: Bot): number {

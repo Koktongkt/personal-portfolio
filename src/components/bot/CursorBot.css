@@ -1,10 +1,15 @@
 /* The outer box is placed by controller.ts. The skin inside has the shape of the headline's cursor, and does the acting. */
 .bot {
-  position: absolute; z-index: 5; left: 0; top: 0; width: 25px; height: 37px; transform-origin: 0 100%;
+  position: fixed; z-index: 5; left: 0; bottom: 0; width: 25px; height: 37px; transform-origin: 0 100%;
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
+.bot[data-place="page"] { position: absolute; top: 0; bottom: auto; }
+/* In front of the prompt while it is carried or falling. Otherwise behind it, so it can duck. */
+.bot:is([data-mode="held"], [data-mode="fall"], [data-mode="up"]) { z-index: 7; }
 .bot[hidden] { display: none; }
 .bot::before { content: ""; position: absolute; inset: -8px -10px -6px; }
+/* Ducked, it sits close to links, so it takes no more space than it shows. */
+.bot[data-ducked]::before { inset: 0; }
 /* What it is thinking. Always the same size, however big the bot is. */
 .bot::after {
   position: absolute; left: 100%; bottom: 82%; padding-left: 3px; color: var(--grey);

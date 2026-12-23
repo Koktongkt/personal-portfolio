@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { call, enter, goHome, grab, hopHeight, leave, nod, poke, release, SLEEP_AFTER, step, stir, wakeUp, type Bot, type Mode, type World } from "./mind";
 
-const steady: World = { min: 40, max: 1000, roomy: true, random: () => 0.5 };
+const steady: World = { min: 40, max: 1000, roomy: true, headline: true, random: () => 0.5 };
 /** A repeatable kind of random, so a long life can be replayed. */
 const lively = (seed = 7): World => ({ ...steady, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
 const onBar: Bot = { ...wakeUp(steady), mode: "idle", act: "none", x: 500, left: 1000, stay: 30_000 };
@@ -66,6 +66,32 @@ describe("living in two places", () => {
   });
 });
 
+describe("on pages without the headline", () => {
+  const elsewhere = { ...lively(), headline: false };
+
+  it("walks in from either side", () => {
+    const sides = new Set([0.1, 0.9].map((side) => {
+      const bot = enter(wakeUp(steady), { ...steady, headline: false, random: () => side });
+      expect(bot.mode).toBe("walk");
+      return bot.dir;
+    }));
+    expect(sides.size).toBe(2);
+  });
+
+  it("stays on the prompt for good", () => {
+    const { bot, modes } = live(enter(wakeUp(steady), elsewhere), 200_000, elsewhere, true);
+    for (const mode of ["up", "perch", "gone"]) expect(modes).not.toContain(mode);
+    expect(bot.x).toBeGreaterThanOrEqual(40);
+    expect(bot.x).toBeLessThanOrEqual(1000);
+    expect(goHome(onBar, elsewhere).mode).toBe("idle");
+  });
+
+  it("can still be picked up and dropped", () => {
+    const dropped = release(grab(onBar), { home: false, x: 600, lift: 60, vx: 0, vy: 0 }, elsewhere);
+    expect(live(dropped, 1500, elsewhere).bot.mode).toBe("idle");
+  });
+});
+
 describe("being held", () => {
   it("waits in the hand, then goes back into the headline when let go there", () => {
     const held = live(grab(onBar), 5000).bot;
@@ -126,11 +152,11 @@ describe("being told", () => {
   });
 
   it("goes home when asked", () => {
-    expect(goHome(onBar).mode).toBe("up");
-    expect(goHome(inHeadline).mode).toBe("perch");
+    expect(goHome(onBar, steady).mode).toBe("up");
+    expect(goHome(inHeadline, steady).mode).toBe("perch");
   });
 
-  it("runs off by the nearest edge when the page changes, and is back in either place later", () => {
+  it("runs off by the nearest edge when sent away, and is back in either place later", () => {
     const gone = live(leave({ ...onBar, x: 900 }, steady), 4000).bot;
     expect(gone.mode).toBe("gone");
     expect(enter(gone, { ...steady, random: () => 0.1 }).mode).toBe("perch");
