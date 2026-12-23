@@ -1,66 +1,44 @@
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistPixelSquare } from "geist/font/pixel/square";
-import { GeistSans } from "geist/font/sans";
-import CursorGate from "@/components/cursor-gate";
-import ScrollStory from "@/components/scroll-story";
-import Spotlight from "@/components/spotlight";
-import { site, socials } from "@/data/site";
+import Shell from "@/components/shell/Shell";
+import { getContent } from "@/lib/content";
+import { SITE_URL } from "@/lib/site-url";
+import { buildTree } from "@/lib/terminal/tree";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: site.title,
-  description: site.description,
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: site.title,
-    description: site.description,
-    url: site.url,
-    siteName: site.title,
-    type: "website",
-    locale: "en",
-    images: [{ url: `${site.url}/og.png`, width: 1200, height: 630, alt: site.title }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: site.title,
-    description: site.description,
-    images: [`${site.url}/og.png`],
-  },
-  icons: {
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-};
+export function generateMetadata(): Metadata {
+  const { site } = getContent();
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { default: site.title, template: "%s | KT" },
+    description: site.message,
+    alternates: { canonical: "/" },
+    openGraph: { siteName: "KT", type: "website", locale: "en", images: [{ url: "/og.png", width: 1200, height: 630, alt: `${site.title}: ${site.headline}` }] },
+    twitter: { card: "summary_large_image", images: ["/og.png"] },
+  };
+}
 
-export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
-  colorScheme: "dark",
-};
+export const viewport: Viewport = { themeColor: "#0a0a0b", colorScheme: "dark" };
 
-/* Only what the page itself states: the name it uses, the URL, and the linked profiles. */
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Person",
-  name: "KT",
-  alternateName: "Tan",
-  url: site.url,
-  description: site.description,
-  sameAs: socials.map((social) => social.href),
-};
-
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  const content = getContent();
+  const person = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: "KT",
+    url: SITE_URL,
+    description: content.site.message,
+    sameAs: content.site.links.map((link) => link.href),
+  };
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${GeistPixelSquare.variable}`}>
+    <html lang="en" className={`${GeistMono.variable} ${GeistPixelSquare.variable}`}>
       <body>
-        <ScrollStory />
-        <CursorGate />
-        <Spotlight />
-        {children}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-        />
+        <noscript>
+          <style>{".prompt{display:none!important}"}</style>
+        </noscript>
+        <Shell tree={buildTree(content)}>{children}</Shell>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
       </body>
     </html>
   );
