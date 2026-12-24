@@ -2,7 +2,6 @@
 title: Why I'm exploring agentic development
 date: 2026-12-24 10:00
 kind: note
-topic: agents
 show: yes
 ---
 
