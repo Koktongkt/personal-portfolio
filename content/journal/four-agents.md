@@ -3,7 +3,7 @@ title: Agentic Assistant(s)
 date: 2026-12-23 21:30
 kind: note
 topic: agents
-show: True
+show: yes
 ---
 
 ## Question
